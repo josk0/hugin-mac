@@ -37,7 +37,7 @@ cmake --build _b --target vigraimpex && cmake --install _b
 
 # --- enblend-enfuse 4.2 ---
 # Fix: the top-level VERSION file shadows <version> on case-insensitive APFS.
-# OpenEXR off (4.2 wants OpenEXR 2). help2man missing, so build only the binaries.
+# OpenEXR off (4.2 wants OpenEXR 2). help2man is missing, so it is stubbed out.
 cd $BLD && rm -rf enblend-enfuse-$ENBLEND && tar xf $SRC/enblend-enfuse-$ENBLEND.tar.gz && cd enblend-enfuse-$ENBLEND
 ./configure --prefix=$S --without-openexr --disable-openmp \
   CPPFLAGS="-I$S/include -I$HB/include" LDFLAGS="-L$S/lib -L$HB/lib -Wl,-rpath,$S/lib" \
@@ -45,7 +45,7 @@ cd $BLD && rm -rf enblend-enfuse-$ENBLEND && tar xf $SRC/enblend-enfuse-$ENBLEND
   ac_cv_prog_latex=false ac_cv_path_CONVERT=false ac_cv_path_DOT=false ac_cv_path_DVIPS=false \
   ac_cv_path_GNUPLOT=false ac_cv_path_MAKEINDEX=false ac_cv_path_SVGCONVERT=false
 mv VERSION VERSION.txt
-make -j8 -C src enblend enfuse
+make -j8 HELP2MAN=true  # help2man is missing; man pages are not needed
 mkdir -p $S/bin && cp src/enblend src/enfuse $S/bin/
 
 # --- Hugin ---
