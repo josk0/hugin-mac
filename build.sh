@@ -11,22 +11,26 @@ set -euo pipefail
 ROOT=${0:A:h}
 SRC=$ROOT/src; BLD=$ROOT/build; S=$ROOT/stage; DIST=$ROOT/dist
 HB=/opt/homebrew
+[[ $(uname -m) == arm64 ]] || { print -u2 "build on an Apple Silicon Mac"; exit 1; }
 TARGET=${MACOSX_DEPLOYMENT_TARGET:-26.0}
 
 PANO=2.9.23; VIGRA=1.12.4; ENBLEND=4.2; HUGIN=2026.0.0; EXIFTOOL=13.66
 
-brew install cmake ninja pkgconf boost gsl wxwidgets@3.2 exiv2 openexr glew fftw flann \
+$HB/bin/brew install cmake ninja pkgconf boost gsl wxwidgets@3.2 exiv2 openexr glew fftw flann \
   little-cms2 libtiff jpeg-turbo libpng sqlite lz4 libomp
 
 # --- Sources: download to a temporary name, verify the pinned SHA-256, then rename ---
 mkdir -p $SRC $BLD
 fetch() {  # fetch <file> <sha256> <url>
   local file=$SRC/$1
-  if [[ ! -f $file ]]; then
-    curl -fsSL -o $file.part $3
-    mv $file.part $file
+  if [[ -f $file ]]; then
+    print -r -- "$2  $file" | shasum -a 256 -c --quiet - \
+      || { print -u2 -r -- "cached $file has the wrong checksum: delete it and rerun"; exit 1; }
+    return
   fi
-  print "$2  $file" | shasum -a 256 -c --quiet -
+  curl -fsSL -o $file.part $3
+  print -r -- "$2  $file.part" | shasum -a 256 -c --quiet -
+  mv $file.part $file
 }
 fetch libpano13-$PANO.tar.gz e7c076d37a14c39434962115e47ddbe18452ca3de5ce40e2aaefa7cf5815ea28 \
   https://downloads.sourceforge.net/project/panotools/libpano13/libpano13-$PANO/libpano13-$PANO.tar.gz
@@ -49,7 +53,7 @@ unpack() {
 
 CMAKE_COMMON=(-DCMAKE_BUILD_TYPE=Release
   "-DCMAKE_PREFIX_PATH=$S;$HB" -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-  -DCMAKE_OSX_DEPLOYMENT_TARGET=$TARGET
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=$TARGET -DCMAKE_OSX_ARCHITECTURES=arm64
   # Absolute install names: the bundle script copies libraries by the path otool shows.
   -DCMAKE_MACOSX_RPATH=OFF "-DCMAKE_INSTALL_NAME_DIR=$S/lib")
 
@@ -102,6 +106,7 @@ rmdir $TMPX
 # exported link line passes it as a bad relative path). OpenMP: Apple clang plus
 # Homebrew libomp. Bundle mode looks for its inputs in mac/ExternalPrograms/repository.
 # Bundle mode needs "Unix Makefiles": Ninja misses a dependency on the translations.
+rm -rf $DIST  # no stale result survives a failed build
 unpack hugin-$HUGIN.tar.bz2 hugin-$HUGIN
 sed -i '' 's|^  set(CMAKE_OSX_DEPLOYMENT_TARGET "10.9")|  # deployment target set on the command line|' CMakeLists.txt
 if grep -q 'CMAKE_OSX_DEPLOYMENT_TARGET "10.9"' CMakeLists.txt; then
@@ -124,7 +129,6 @@ if ! grep -q 'Compiler supports OpenMP' $BLD/hugin-configure.log; then
   print -u2 "OpenMP not found; see $BLD/hugin-configure.log"; exit 1
 fi
 cmake --build _b -j 10
-rm -rf $DIST
 cmake --install _b
 
 # --- Check and sign ---
@@ -132,12 +136,22 @@ cmake --install _b
 python3 -I $ROOT/check-bundle.py --strip-rpaths $DIST/Hugin
 # Ad-hoc signature, inside out (install_name_tool invalidates the linker's signatures).
 find $DIST/Hugin -type f -print0 | while IFS= read -r -d '' f; do
-  if [[ $(head -c 4 "$f" | xxd -p) == (cffaedfe|cafebabe) ]]; then
+  magic=$(head -c 4 "$f" | xxd -p)  # an assignment: a failed probe stops the build
+  if [[ $magic == (cffaedfe|cafebabe) ]]; then
     codesign --force --sign - "$f"
   fi
 done
 for app in $DIST/Hugin/*.app; do codesign --force --sign - "$app"; done
 # Not --strict: upstream links Hugin.app/Contents/Resources/HuginStitchProject.app to its sibling.
 for app in $DIST/Hugin/*.app; do codesign --verify "$app"; done
+
+# Build manifest: what this bundle was built from.
+{
+  print "Hugin $HUGIN; libpano13 $PANO; vigra $VIGRA; enblend-enfuse $ENBLEND; ExifTool $EXIFTOOL"
+  print "Built $(date -u +%Y-%m-%dT%H:%MZ) on macOS $(sw_vers -productVersion), $(xcodebuild -version | head -1), deployment target $TARGET"
+  print "Homebrew libraries:"
+  $HB/bin/brew list --versions boost gsl wxwidgets@3.2 exiv2 openexr imath glew fftw flann \
+    little-cms2 libtiff jpeg-turbo libpng sqlite lz4 libomp zstd brotli openjph
+} > $DIST/Hugin/BUILD-INFO.txt
 
 print "Done: $DIST/Hugin"

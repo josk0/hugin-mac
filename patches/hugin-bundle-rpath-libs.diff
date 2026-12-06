@@ -1,19 +1,44 @@
 --- mac/PackageMacAppBundleLibs.sh
 +++ mac/PackageMacAppBundleLibs.sh
-@@ -48,7 +48,15 @@
+@@ -48,9 +48,39 @@
    local lib="$1"
    local bin="$2"
    
 -  local real_lib=$(resolve_symlink ${lib})
+-  local real_lib_file=$(basename ${real_lib})
 +  local src_lib="${lib}"
-+  # Resolve @rpath references (e.g. in Homebrew libraries) against the folders
-+  # in HUGIN_RPATH_SEARCH (space separated).
++  # Resolve @rpath references (e.g. in Homebrew libraries) against the folders in
++  # HUGIN_RPATH_SEARCH (space separated). Fail if none or several different files match.
 +  if [[ "${lib}" == @rpath/* ]]; then
++    src_lib=""
++    local _dir _cand _real
 +    for _dir in ${HUGIN_RPATH_SEARCH}; do
-+      if [ -f "${_dir}/${lib#@rpath/}" ]; then src_lib="${_dir}/${lib#@rpath/}"; break; fi
++      _cand="${_dir}/${lib#@rpath/}"
++      [ -f "${_cand}" ] || continue
++      _real="$(realpath "${_cand}")"
++      if [ -z "${src_lib}" ]; then
++        src_lib="${_cand}"
++      elif [ "$(realpath "${src_lib}")" != "${_real}" ]; then
++        echo "* ERROR: ${lib} is ambiguous: ${src_lib} and ${_cand}" >&2; exit 1
++      fi
 +    done
++    if [ -z "${src_lib}" ]; then
++      echo "* ERROR: cannot resolve ${lib} (needed by ${bin}); set HUGIN_RPATH_SEARCH" >&2; exit 1
++    fi
 +  fi
-+  local real_lib=$(resolve_symlink ${src_lib})
-   local real_lib_file=$(basename ${real_lib})
++  local real_lib real_lib_file
++  real_lib="$(resolve_symlink "${src_lib}")"
++  real_lib_file="$(basename "${real_lib}")"
++  # Two different libraries must not share a file name in the bundle.
++  local _map="${BASE_DIR}/${APPLICATION_APP_BUNDLE}.libsources"
++  local _prev _canon
++  _canon="$(realpath "${real_lib}")"
++  _prev="$(awk -v f="${real_lib_file}" '$1 == f { print $2 }' "${_map}" 2>/dev/null)"
++  if [ -n "${_prev}" ] && [ "${_prev}" != "${_canon}" ]; then
++    echo "* ERROR: ${real_lib_file} from both ${_prev} and ${_canon}" >&2; exit 1
++  fi
    if [ ! -f "${BASE_DIR}/${PLUGINS_PATH}/${real_lib_file}" ]; then 
++    echo "${real_lib_file} ${_canon}" >> "${_map}"
      echo "* Installing Library -->$1<-- into ${APPLICATION_APP_BUNDLE} " 
+     cp "${real_lib}" "${BASE_DIR}/${PLUGINS_PATH}" || exit 1
+     install_name_tool -id "${RPATH_LIBRARY_PATH}/${real_lib_file}" "${BASE_DIR}/${PLUGINS_PATH}/${real_lib_file}"
