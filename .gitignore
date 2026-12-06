@@ -5,3 +5,4 @@ ref/
 .DS_Store
 dist/
 run.log
+.remember/
