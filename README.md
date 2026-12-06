@@ -10,6 +10,8 @@ Homebrew bottles set the minimum macOS: a build on macOS 26 runs on macOS 26 or 
 
 Stage 1, personal use (two Macs):
 - Check a full GUI stitch (assistant, then stitch) with the bundled app, on the build Mac and on a second Mac.
+- The five apps must stay together in one folder: `Hugin.app` finds `HuginStitchProject.app` through a symlink to its sibling.
+- Command-line `hugin_executor` finds `exiftool` only on `PATH`; the GUI stitcher uses the copy in `PTBatcherGUI.app`.
 
 Stage 2, community release (only if stage 1 works):
 - Build all dependencies from source for an older minimum macOS (e.g. 13), in upstream's `mac/ExternalPrograms` style, so upstream can merge one script set.

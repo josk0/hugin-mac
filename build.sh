@@ -13,7 +13,7 @@ TARGET=${MACOSX_DEPLOYMENT_TARGET:-26.0}
 
 PANO=2.9.23; VIGRA=1.12.4; ENBLEND=4.2; HUGIN=2026.0.0; EXIFTOOL=13.66
 
-brew install cmake ninja pkgconf gsl wxwidgets@3.2 exiv2 openexr glew fftw flann \
+brew install cmake ninja pkgconf boost gsl wxwidgets@3.2 exiv2 openexr glew fftw flann \
   little-cms2 libtiff jpeg-turbo libpng sqlite lz4 libomp
 
 mkdir -p $SRC $BLD $S
