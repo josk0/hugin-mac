@@ -1,0 +1,19 @@
+--- mac/PackageMacAppBundleLibs.sh
++++ mac/PackageMacAppBundleLibs.sh
+@@ -48,7 +48,15 @@
+   local lib="$1"
+   local bin="$2"
+   
+-  local real_lib=$(resolve_symlink ${lib})
++  local src_lib="${lib}"
++  # Resolve @rpath references (e.g. in Homebrew libraries) against the folders
++  # in HUGIN_RPATH_SEARCH (space separated).
++  if [[ "${lib}" == @rpath/* ]]; then
++    for _dir in ${HUGIN_RPATH_SEARCH}; do
++      if [ -f "${_dir}/${lib#@rpath/}" ]; then src_lib="${_dir}/${lib#@rpath/}"; break; fi
++    done
++  fi
++  local real_lib=$(resolve_symlink ${src_lib})
+   local real_lib_file=$(basename ${real_lib})
+   if [ ! -f "${BASE_DIR}/${PLUGINS_PATH}/${real_lib_file}" ]; then 
+     echo "* Installing Library -->$1<-- into ${APPLICATION_APP_BUNDLE} " 

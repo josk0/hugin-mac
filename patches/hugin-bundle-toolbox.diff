@@ -1,0 +1,20 @@
+--- CMakeLists.txt
++++ CMakeLists.txt
+@@ -613,13 +613,14 @@
+     SET(CMAKE_MACOSX_RPATH FALSE) 
+ 
+     ADD_CUSTOM_TARGET(Mac ALL)
+-    SET(APPS Hugin PTBatcherGUI calibrate_lens_gui HuginStitchProject)
++    SET(APPS Hugin PTBatcherGUI calibrate_lens_gui HuginStitchProject hugin_toolbox)
+     SET(APPS_DIR ${CMAKE_BINARY_DIR}/src/hugin1/hugin
+                  ${CMAKE_BINARY_DIR}/src/hugin1/ptbatcher
+                  ${CMAKE_BINARY_DIR}/src/hugin1/calibrate_lens
+-                 ${CMAKE_BINARY_DIR}/src/hugin1/stitch_project )
++                 ${CMAKE_BINARY_DIR}/src/hugin1/stitch_project
++                 ${CMAKE_BINARY_DIR}/src/hugin1/toolbox )
+ 
+-    foreach(_var RANGE 0 3)
++    foreach(_var RANGE 0 4)
+       LIST(GET APPS ${_var} _target)
+       LIST(GET APPS_DIR ${_var} _target_dir)
+       ADD_DEPENDENCIES(Mac ${_target})

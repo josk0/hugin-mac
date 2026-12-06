@@ -3,3 +3,5 @@ build/
 stage/
 ref/
 .DS_Store
+dist/
+run.log
