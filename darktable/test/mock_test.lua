@@ -51,6 +51,11 @@ if os.getenv("MOCK_SIGNAL") then  -- a command killed by SIGTERM: wait status 15
   package.loaded.darktable.control.execute = function() return 15 end
 end
 storage.finalize(nil, tbl, extra)
+if os.getenv("MOCK_SIGNAL") then
+  assert(not imported[1] and printed[#printed]:match("stopped by signal 15"))
+  for _, dst in pairs(tbl) do assert(io.open(dst) == nil, "export not cleaned up: " .. dst) end
+  print("signal case ok"); os.exit(0)
+end
 print("imported: " .. (imported[1] or "none"))
 if imported[1] then
   local first = imgs[1]:gsub("%.tif$", "")

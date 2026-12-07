@@ -11,6 +11,7 @@
 #   --projection N  output projection (0 rectilinear, 1 cylindrical, 2 equirectangular, ...);
 #                   default: chosen by autooptimiser -s
 #   --review        open the prepared project in Hugin; save and quit Hugin to stitch it
+#                   (keep the output format TIFF there)
 #   --keep          keep the work folder after success
 #   --timeout SEC   limit for each tool (default 1800; not for the review in Hugin)
 #   --hugin DIR     Hugin bundle folder (default $HUGIN_DIR, else the folder this
@@ -24,7 +25,7 @@
 set -uo pipefail
 
 SELF=${0:A}   # inside a function $0 is the function's name
-usage() { sed -n '4,20p' $SELF | sed 's/^# \{0,1\}//' >&2; exit 2 }
+usage() { sed -n '2,/^set /p' $SELF | sed '$d' | sed 's/^# \{0,1\}//' >&2; exit 2 }
 die()   { local code=$1; shift; print -ru2 -- "stitch-pano: $*"; [[ -n ${WORK:-} ]] && print -ru2 -- "stitch-pano: log: $WORK/stitch.log"; exit $code }
 
 # Crop factor by EXIF Model. FocalLength in the TIFF is the real focal length;
@@ -74,6 +75,7 @@ for f in $IMGS; do [[ -r $f ]] || die 2 "cannot read $f"; done
 EXIFTOOL_DIR=$HUGIN/PTBatcherGUI.app/Contents/Resources/ExifTool
 export PATH=$HUGIN/tools_mac:$EXIFTOOL_DIR:/usr/bin:/bin   # nothing from Homebrew
 export LC_ALL=C   # the script parses checkpto's English output
+command -v exiftool > /dev/null || die 2 "no ExifTool in $EXIFTOOL_DIR"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/stitch-pano.XXXXXX") || die 5 "mktemp failed"
 LOG=$WORK/stitch.log
 cd $WORK || die 5 "cannot enter $WORK"
@@ -83,6 +85,7 @@ cd $WORK || die 5 "cannot enter $WORK"
 TIMEOUT_PL='
   my $t = shift; my $pid = fork // die "fork: $!\n";
   if (!$pid) { setpgrp(0, 0); exec @ARGV or die "exec $ARGV[0]: $!\n" }
+  setpgrp($pid, $pid);   # also from the parent: no window before the alarm
   local $SIG{ALRM} = sub { kill "TERM", -$pid; sleep 5; kill "KILL", -$pid;
                            print STDERR "timeout after $t s\n"; exit 124 };
   alarm $t; waitpid $pid, 0; exit($? & 127 ? 128 + ($? & 127) : $? >> 8)'
@@ -106,7 +109,8 @@ IFS='|' read -r MODEL FL W H ORIENT <<< ${rows[1]}
 if [[ -z $FOV ]]; then
   [[ -n $CROPF ]] || CROPF=${CROP[$MODEL]:-}
   [[ -n $CROPF ]] || die 3 "unknown camera '$MODEL': pass --crop or --fov"
-  [[ $FL =~ '^[0-9]+([.][0-9]+)?$' ]] && (( FL > 0 )) || die 3 "no focal length in EXIF: pass --fov"
+  [[ $FL =~ $NUM ]] && (( FL > 0 )) || die 3 "no focal length in EXIF: pass --fov"
+  [[ $W == <-> && $H == <-> ]] && (( W > 0 && H > 0 )) || die 3 "no image size in EXIF: pass --fov"
   # the sensor's long side is 36 mm / crop; the pixel width spans it in landscape
   # (assumes the exported frame is the whole sensor, uncropped)
   FOV=$(perl -e 'my($c,$f,$w,$h)=@ARGV; my $long=36/$c; my $sw=$w>=$h ? $long : $long*$w/$h;
@@ -126,8 +130,8 @@ run autooptimiser -a -o 5a.pto 4.pto
 # start, the refit gives 47.3 deg from a 54 or a 116 deg start, for 4 and 9 frames.
 # Refit v and distortion b of the shared lens (pto_gen links all frames to image
 # 0's lens), anchored on image 0's position. Keep the result only if both errors
-# parse, it stays within 25 % of the start, and it does not raise the error; both
-# projects share pto_gen's output geometry, so their errors compare.
+# parse, it stays within 25 % of the start, and it does not raise the error. The
+# window does most of the work: with more free variables the error rarely rises.
 mean_err() { checkpto $1 2>/dev/null | awk -F: '/Mean error/{gsub(/ /,"",$2); print $2; exit}' }
 hfov0()    { awk '/^i /{for(i=1;i<=NF;i++) if($i ~ /^v/){print substr($i,2); exit}}' $1 }
 try() {  # like run, but a failure only returns non-zero
@@ -157,7 +161,8 @@ if (( REVIEW )); then
   print "stitch-pano: review in Hugin, then save (⌘S) and quit"
   # Backdate the project, so that only a save in Hugin makes it newer than 5.pto.
   # -W waits until Hugin quits; -n starts a new instance even if Hugin is open.
-  touch -t 200001010000 pano.pto
+  touch -t 200001010000 pano.pto || die 5 "cannot backdate pano.pto"
+  [[ -d $HUGIN/Hugin.app ]] || die 2 "no Hugin.app in $HUGIN"
   open -W -n -a $HUGIN/Hugin.app $WORK/pano.pto || die 6 "could not open Hugin"
   [[ pano.pto -nt 5.pto ]] || die 6 "project not saved in Hugin; nothing stitched"
 fi
@@ -180,12 +185,20 @@ run exiftool -q -m -overwrite_original -TagsFromFile ${IMGS[1]} \
 
 # Publish without ever replacing a file: stage in the target folder, then a
 # hard link, which fails if the name exists (atomic on one volume).
+# Volumes without hard links (exFAT, many SMB shares) fall back to a rename
+# after an existence check, which leaves a tiny race.
 STAGE=$(mktemp "${OUT:h}/.stitch-pano.XXXXXX") || die 5 "cannot write in ${OUT:h}"
-cp pano.tif $STAGE || { rm -f $STAGE; die 5 "cannot write $STAGE" }
-perl -e 'link $ARGV[0], $ARGV[1] or exit 1' $STAGE $OUT
-linked=$?
+cp pano.tif $STAGE && chmod 644 $STAGE || { rm -f $STAGE; die 5 "cannot write $STAGE" }
+perl -e 'use Errno; my ($s, $o) = @ARGV;
+  if (link $s, $o) { unlink $s; exit 0 }
+  exit 7 if $!{EEXIST};
+  exit 7 if -e $o;
+  rename $s, $o and exit 0;
+  print STDERR "publish: $!\n"; exit 5' $STAGE $OUT 2>> $LOG
+published=$?
 rm -f $STAGE
-(( linked == 0 )) || die 7 "$OUT appeared meanwhile; panorama left in $WORK/pano.tif"
+(( published != 7 )) || die 7 "$OUT appeared meanwhile; panorama left in $WORK/pano.tif"
+(( published == 0 )) || die 5 "cannot write $OUT; panorama left in $WORK/pano.tif"
 print "stitch-pano: $OUT"
 if (( KEEP )); then print "stitch-pano: work folder $WORK"; else rm -rf $WORK; fi
 exit 0

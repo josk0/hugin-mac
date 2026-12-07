@@ -40,11 +40,14 @@ local function last_message(log)
   local msg
   local f = io.open(log, "r")
   if not f then return nil end
+  local last
   for line in f:lines() do
     if line:match("^stitch%-pano: ") and not line:match("^stitch%-pano: log:") then
       msg = line:gsub("^stitch%-pano: ", "")
     end
+    if line:match("%S") then last = line end
   end
+  msg = msg or last   -- e.g. the shell's "permission denied"
   f:close()
   return msg
 end
@@ -146,7 +149,8 @@ local function finalize(storage, image_table, extra)
   if imported and pano then
     dt.print("stitch panorama: imported " .. pano.filename)
   else
-    dt.print("stitch panorama: stitched but not imported: " .. out)
+    dt.print(string.format("stitch panorama: stitched but not imported (%s): %s",
+      imported and "no image" or tostring(pano), out))
   end
 end
 
