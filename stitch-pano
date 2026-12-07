@@ -6,24 +6,26 @@
 #   -o FILE         output TIFF (must not exist)
 #   --fov DEG       start value for the horizontal field of view of each image;
 #                   overrides the camera table (the fit refines it within 25 %)
+#   --fixed-fov     use the start value as is; no refit
 #   --crop FACTOR   sensor crop factor, for a camera the built-in table lacks
 #   --projection N  output projection (0 rectilinear, 1 cylindrical, 2 equirectangular, ...);
 #                   default: chosen by autooptimiser -s
 #   --review        open the prepared project in Hugin; save and quit Hugin to stitch it
 #   --keep          keep the work folder after success
-#   --timeout SEC   limit for each tool (default 1800)
+#   --timeout SEC   limit for each tool (default 1800; not for the review in Hugin)
 #   --hugin DIR     Hugin bundle folder (default $HUGIN_DIR, else the folder this
 #                   script sits in if it holds tools_mac, else ~/Applications/Hugin)
 #
 # Exit codes: 0 done, 2 usage, 3 field of view unknown or inputs mixed,
-# 4 images not connected, 5 a tool failed, 6 review cancelled.
+# 4 images not connected, 5 a tool failed, 6 review cancelled, 7 output appeared
+# meanwhile (the panorama is never written over an existing file).
 # Every tool's output goes to stitch.log in the work folder; on failure the
 # folder is kept and its path printed.
 set -uo pipefail
 
 SELF=${0:A}   # inside a function $0 is the function's name
-usage() { sed -n '4,18p' $SELF | sed 's/^# \{0,1\}//' >&2; exit 2 }
-die()   { local code=$1; shift; print -u2 "stitch-pano: $*"; [[ -n ${WORK:-} ]] && print -u2 "stitch-pano: log: $WORK/stitch.log"; exit $code }
+usage() { sed -n '4,20p' $SELF | sed 's/^# \{0,1\}//' >&2; exit 2 }
+die()   { local code=$1; shift; print -ru2 -- "stitch-pano: $*"; [[ -n ${WORK:-} ]] && print -ru2 -- "stitch-pano: log: $WORK/stitch.log"; exit $code }
 
 # Crop factor by EXIF Model. FocalLength in the TIFF is the real focal length;
 # darktable's exported FocalPlane*Resolution is wrong, so Hugin's own guess is too.
@@ -32,13 +34,17 @@ typeset -A CROP=(
   'Canon EOS 5D Mark II'  1.0    # full frame
 )
 
-OUT= FOV= CROPF= PROJ= REVIEW=0 KEEP=0 TMO=1800
+OUT= FOV= CROPF= PROJ= REVIEW=0 KEEP=0 FIXED=0 TMO=1800
 HUGIN=${HUGIN_DIR:-$HOME/Applications/Hugin}
 [[ -n ${HUGIN_DIR:-} || ! -d ${SELF:h}/tools_mac ]] || HUGIN=${SELF:h}
+NUM='^[0-9]+([.][0-9]+)?$'
 while (( $# )); do
   case $1 in
+    -o|--fov|--crop|--projection|--timeout|--hugin)
+      (( $# >= 2 )) || { print -ru2 -- "$1 needs a value"; usage } ;|
     -o) OUT=$2; shift 2 ;;
     --fov) FOV=$2; shift 2 ;;
+    --fixed-fov) FIXED=1; shift ;;
     --crop) CROPF=$2; shift 2 ;;
     --projection) PROJ=$2; shift 2 ;;
     --review) REVIEW=1; shift ;;
@@ -47,12 +53,17 @@ while (( $# )); do
     --hugin) HUGIN=$2; shift 2 ;;
     -h|--help) usage ;;
     --) shift; break ;;
-    -*) print -u2 "unknown option $1"; usage ;;
+    -*) print -ru2 -- "unknown option $1"; usage ;;
     *) break ;;
   esac
 done
 IMGS=(${@:A})
+HUGIN=${HUGIN:A}
 [[ -n $OUT ]] || usage
+[[ -z $FOV || ( $FOV =~ $NUM && $FOV -gt 0 && $FOV -lt 360 ) ]] || die 2 "--fov must be a number of degrees"
+[[ -z $CROPF || ( $CROPF =~ $NUM && $CROPF -gt 0 ) ]] || die 2 "--crop must be a positive number"
+[[ -z $PROJ || $PROJ == <-> ]] || die 2 "--projection must be a number"
+[[ $TMO == <-> ]] && (( TMO > 0 )) || die 2 "--timeout must be a positive number of seconds"
 (( ${#IMGS} >= 2 )) || die 2 "need at least two images"
 OUT=${OUT:A}
 [[ ! -e $OUT ]] || die 2 "$OUT exists"
@@ -64,28 +75,42 @@ EXIFTOOL_DIR=$HUGIN/PTBatcherGUI.app/Contents/Resources/ExifTool
 export PATH=$HUGIN/tools_mac:$EXIFTOOL_DIR:/usr/bin:/bin   # nothing from Homebrew
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/stitch-pano.XXXXXX") || die 5 "mktemp failed"
 LOG=$WORK/stitch.log
-cd $WORK
+cd $WORK || die 5 "cannot enter $WORK"
 
-# run TOOL ARGS...: log it, enforce the timeout, fail with exit 5
+# run TOOL ARGS...: log it, enforce the timeout, fail with exit 5. The tool runs
+# in its own process group, so a timeout also stops what it started (nona, enblend).
+TIMEOUT_PL='
+  my $t = shift; my $pid = fork // die "fork: $!\n";
+  if (!$pid) { setpgrp(0, 0); exec @ARGV or die "exec $ARGV[0]: $!\n" }
+  local $SIG{ALRM} = sub { kill "TERM", -$pid; sleep 5; kill "KILL", -$pid;
+                           print STDERR "timeout after $t s\n"; exit 124 };
+  alarm $t; waitpid $pid, 0; exit($? & 127 ? 128 + ($? & 127) : $? >> 8)'
 run() {
   print -r -- "+ $*" >> $LOG
-  perl -e 'alarm shift; exec @ARGV or die "exec $ARGV[0]: $!\n"' $TMO "$@" < /dev/null >> $LOG 2>&1 \
-    || die 5 "$1 failed (exit $?)"
+  perl -e $TIMEOUT_PL $TMO "$@" < /dev/null >> $LOG 2>&1 || die 5 "$1 failed (exit $?)"
 }
 
 # --- field of view -----------------------------------------------------------
 # One value for all frames, so all must share model, focal length and orientation.
-meta=$(exiftool -q -q -f -n -p '$Model|$FocalLength|$ImageWidth|$ImageHeight' $IMGS 2>>$LOG)
-(( $(print -r -- $meta | sort -u | wc -l) == 1 )) \
-  || die 3 "inputs differ in camera, focal length or orientation:"$'\n'"$meta"
-IFS='|' read -r MODEL FL W H <<< ${${(f)meta}[1]}
+# Inputs must be upright pixels (darktable exports them so: Orientation 1).
+meta=$(exiftool -q -q -f -n -p '$Model|$FocalLength|$ImageWidth|$ImageHeight|$Orientation' $IMGS 2>>$LOG) \
+  || die 3 "cannot read the metadata of every image"
+rows=(${(f)meta})
+(( ${#rows} == ${#IMGS} )) || die 3 "metadata for ${#rows} of ${#IMGS} images"
+uniq=(${(u)rows})
+(( ${#uniq} == 1 )) \
+  || die 3 "inputs differ in camera, focal length, size or orientation:"$'\n'"$meta"
+IFS='|' read -r MODEL FL W H ORIENT <<< ${rows[1]}
+[[ $ORIENT == (1|-) ]] || die 3 "images carry EXIF orientation $ORIENT; export them upright"
 if [[ -z $FOV ]]; then
   [[ -n $CROPF ]] || CROPF=${CROP[$MODEL]:-}
   [[ -n $CROPF ]] || die 3 "unknown camera '$MODEL': pass --crop or --fov"
   [[ $FL =~ '^[0-9]+([.][0-9]+)?$' ]] && (( FL > 0 )) || die 3 "no focal length in EXIF: pass --fov"
   # the sensor's long side is 36 mm / crop; the pixel width spans it in landscape
+  # (assumes the exported frame is the whole sensor, uncropped)
   FOV=$(perl -e 'my($c,$f,$w,$h)=@ARGV; my $long=36/$c; my $sw=$w>=$h ? $long : $long*$w/$h;
                  printf "%.3f", 2*atan2($sw/2,$f)*45/atan2(1,1)' $CROPF $FL $W $H)
+  [[ $FOV =~ $NUM ]] || die 3 "cannot compute the field of view"
 fi
 print -r -- "camera '$MODEL' focal ${FL}mm ${W}x${H} crop ${CROPF:-n/a} -> hfov $FOV" >> $LOG
 
@@ -96,18 +121,31 @@ run cpclean -o 3.pto 2.pto
 run linefind -o 4.pto 3.pto
 run autooptimiser -a -o 5a.pto 4.pto
 # The EXIF field of view is only a start: darktable's lens correction and crop
-# change it (Kyoto X100F set: 54.2 deg nominal, 47.3 deg fitted, from 54 and from
-# 116 alike). Refine it with distortion b, anchored on image 0, and keep the
-# result only if it stays within 25 % of the start and does not raise the error.
-mean_err() { checkpto $1 2>/dev/null | awk -F: '/Mean error/{print $2+0; exit}' }
-hfov_of()  { awk '/^i /{for(i=1;i<=NF;i++) if($i ~ /^v[0-9.]+$/){print substr($i,2); exit}}' $1 }
-run pto_var --opt 'y,p,r,!y0,!p0,!r0,v0,b0' -o 5v.pto 5a.pto
-run autooptimiser -n -o 5b.pto 5v.pto
-e_a=$(mean_err 5a.pto) e_b=$(mean_err 5b.pto) v_b=$(hfov_of 5b.pto)
-if perl -e 'exit !($ARGV[2] ne "" && abs($ARGV[2]/$ARGV[3]-1) <= 0.25 && $ARGV[1] <= $ARGV[0])' "$e_a" "$e_b" "$v_b" $FOV; then
-  print -r -- "refined hfov $FOV -> $v_b, mean error $e_a -> $e_b" >> $LOG; base=5b.pto
+# change it. Kyoto X100F set: 54.2 deg nominal; on control points found from that
+# start, the refit gives 47.3 deg from a 54 or a 116 deg start, for 4 and 9 frames.
+# Refit v and distortion b of the shared lens (pto_gen links all frames to image
+# 0's lens), anchored on image 0's position. Keep the result only if both errors
+# parse, it stays within 25 % of the start, and it does not raise the error; both
+# projects share pto_gen's output geometry, so their errors compare.
+mean_err() { checkpto $1 2>/dev/null | awk -F: '/Mean error/{gsub(/ /,"",$2); print $2; exit}' }
+hfov0()    { awk '/^i /{for(i=1;i<=NF;i++) if($i ~ /^v/){print substr($i,2); exit}}' $1 }
+try() {  # like run, but a failure only returns non-zero
+  print -r -- "+ $*" >> $LOG
+  perl -e $TIMEOUT_PL $TMO "$@" < /dev/null >> $LOG 2>&1
+}
+base=5a.pto
+if (( FIXED )); then
+  print -r -- "fixed hfov $FOV" >> $LOG
+elif try pto_var --opt 'y,p,r,!y0,!p0,!r0,v0,b0' -o 5v.pto 5a.pto && try autooptimiser -n -o 5b.pto 5v.pto; then
+  e_a=$(mean_err 5a.pto) e_b=$(mean_err 5b.pto) v_b=$(hfov0 5b.pto)
+  if [[ $e_a =~ $NUM && $e_b =~ $NUM && $v_b =~ $NUM ]] && perl -e \
+       'my($ea,$eb,$v,$f)=@ARGV; exit !(abs($v/$f-1) <= 0.25 && $eb <= $ea)' $e_a $e_b $v_b $FOV; then
+    print -r -- "refined hfov $FOV -> $v_b, mean error $e_a -> $e_b" >> $LOG; base=5b.pto
+  else
+    print -r -- "kept hfov $FOV (refit: hfov '$v_b', mean error '$e_a' -> '$e_b')" >> $LOG
+  fi
 else
-  print -r -- "kept hfov $FOV (refit gave $v_b, mean error $e_a -> $e_b)" >> $LOG; base=5a.pto
+  print -r -- "kept hfov $FOV (refit failed)" >> $LOG
 fi
 run autooptimiser -m -l -s -o 5.pto $base
 run pano_modify ${PROJ:+--projection=$PROJ} --fov=AUTO --canvas=AUTO --crop=AUTO \
@@ -116,8 +154,10 @@ run pano_modify ${PROJ:+--projection=$PROJ} --fov=AUTO --canvas=AUTO --crop=AUTO
 connected() { checkpto pano.pto > check.log 2>&1; cat check.log >> $LOG; grep -q 'All images are connected' check.log }
 if (( REVIEW )); then
   print "stitch-pano: review in Hugin, then save (⌘S) and quit"
-  # -W waits until Hugin quits; -n starts a new instance even if Hugin is open
-  open -W -n -a $HUGIN/Hugin.app --args $WORK/pano.pto || die 6 "could not open Hugin"
+  # Backdate the project, so that only a save in Hugin makes it newer than 5.pto.
+  # -W waits until Hugin quits; -n starts a new instance even if Hugin is open.
+  touch -t 200001010000 pano.pto
+  open -W -n -a $HUGIN/Hugin.app $WORK/pano.pto || die 6 "could not open Hugin"
   [[ pano.pto -nt 5.pto ]] || die 6 "project not saved in Hugin; nothing stitched"
 fi
 connected || die 4 "images not connected (too little overlap or too few control points)"
@@ -127,16 +167,24 @@ grep -A3 'Control points statistics' check.log | sed -n 2p | sed 's/^/stitch-pan
 run hugin_executor --stitching --prefix=pano pano.pto
 [[ -s pano.tif ]] || die 5 "no pano.tif"
 
-# EXIF from the first frame (camera, date, exposure), without darktable's edit
-# history (darktable would replay it on the panorama), orientation, or lens data
-# and maker notes (darktable's lens correction could apply itself to the result).
-run exiftool -q -m -overwrite_original -TagsFromFile ${IMGS[1]} -all:all \
-    --XMP-darktable:all --XMP-xmpMM:all --Orientation --MakerNotes:all \
-    --FocalLength --FocalLengthIn35mmFormat --Lens --LensInfo --LensMake --LensModel \
-    --LensSerialNumber --FocalPlaneXResolution --FocalPlaneYResolution \
-    --FocalPlaneResolutionUnit pano.tif
+# Metadata from the first frame: an allowlist (camera, date, exposure, GPS,
+# darktable tags and rights). Never darktable's edit history (darktable would
+# replay it on the panorama), lens data or maker notes (lens correction could
+# apply itself), orientation, or the colour profile (Hugin's own stays).
+exiftool -q -q -s -s -s -ICC_Profile:ProfileDescription pano.tif | sed 's/^/output profile: /' >> $LOG
+run exiftool -q -m -overwrite_original -TagsFromFile ${IMGS[1]} \
+    -Make -Model -DateTimeOriginal -CreateDate -SubSecTimeOriginal -OffsetTime \
+    -OffsetTimeOriginal -ExposureTime -FNumber -ISO -ExposureProgram \
+    -ExposureCompensation -Artist -Copyright -GPS:all -XMP-dc:all pano.tif
 
-mv pano.tif $OUT || die 5 "cannot write $OUT"
+# Publish without ever replacing a file: stage in the target folder, then a
+# hard link, which fails if the name exists (atomic on one volume).
+STAGE=$(mktemp "${OUT:h}/.stitch-pano.XXXXXX") || die 5 "cannot write in ${OUT:h}"
+cp pano.tif $STAGE || { rm -f $STAGE; die 5 "cannot write $STAGE" }
+perl -e 'link $ARGV[0], $ARGV[1] or exit 1' $STAGE $OUT
+linked=$?
+rm -f $STAGE
+(( linked == 0 )) || die 7 "$OUT appeared meanwhile; panorama left in $WORK/pano.tif"
 print "stitch-pano: $OUT"
 if (( KEEP )); then print "stitch-pano: work folder $WORK"; else rm -rf $WORK; fi
 exit 0

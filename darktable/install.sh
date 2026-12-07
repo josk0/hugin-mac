@@ -8,7 +8,11 @@ CONFIG=${DARKTABLE_CONFIG_DIR:-$HOME/.config/darktable}
 mkdir -p $CONFIG/lua
 install -m 644 ${0:A:h}/hugin_stitch.lua $CONFIG/lua/hugin_stitch.lua
 touch $CONFIG/luarc
-grep -qx 'require "hugin_stitch"' $CONFIG/luarc || print 'require "hugin_stitch"' >> $CONFIG/luarc
+if ! grep -qx 'require "hugin_stitch"' $CONFIG/luarc; then
+  # start on a new line if luarc lacks a final newline
+  [[ ! -s $CONFIG/luarc || $(tail -c 1 $CONFIG/luarc | xxd -p) == 0a ]] || print >> $CONFIG/luarc
+  print 'require "hugin_stitch"' >> $CONFIG/luarc
+fi
 [[ -x $HOME/Applications/Hugin/stitch-pano ]] \
   || print -u2 "warning: no ~/Applications/Hugin/stitch-pano; set the path in darktable's Lua options"
 print "installed; restart darktable"

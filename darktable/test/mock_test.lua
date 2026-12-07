@@ -29,14 +29,32 @@ local images = {}
 for i, f in ipairs(imgs) do images[i] = { path = srcdir, filename = f:gsub("%.tif$", ".RAF") } end
 assert(#storage.init(nil, { bpp = 16 }, images, true, extra) == #imgs and not extra.abort)
 -- darktable exports into tmp_dir; copy the test TIFFs there as the "exports"
+-- a partial export is refused and its files removed
+local part = tmp .. "/partial.tif"
+assert(os.execute("touch '" .. part .. "'"))
+storage.init(nil, { bpp = 16 }, { 1, 2, 3 }, true, extra)
+storage.store(nil, 1, nil, part, 1, 3, true, extra)
+storage.finalize(nil, { [1] = part }, extra)
+assert(io.open(part) == nil and printed[#printed]:match("only 1 of 3"))
+assert(#storage.init(nil, { bpp = 16 }, images, true, extra) == #imgs)
+-- store reports in reverse to check that order follows the export number, not the path
 local tbl = {}
-for i, f in ipairs(imgs) do
-  local dst = tmp .. "/" .. f
-  assert(os.execute("cp " .. "'" .. srcdir .. "/" .. f .. "' '" .. dst .. "'"))
+for i = #imgs, 1, -1 do local f = imgs[i]
+  -- names that sort in reverse, so a sort by path would pick the wrong first image
+  local dst = tmp .. "/" .. string.format("%02d", #imgs - i) .. "-" .. f
+  local function q(x) return "'" .. x:gsub("'", "'\\''") .. "'" end
+  assert(os.execute("cp " .. q(srcdir .. "/" .. f) .. " " .. q(dst)))
   tbl[images[i]] = dst
   storage.store(nil, images[i], nil, dst, i, #imgs, true, extra)
 end
+if os.getenv("MOCK_SIGNAL") then  -- a command killed by SIGTERM: wait status 15
+  package.loaded.darktable.control.execute = function() return 15 end
+end
 storage.finalize(nil, tbl, extra)
 print("imported: " .. (imported[1] or "none"))
+if imported[1] then
+  local first = imgs[1]:gsub("%.tif$", "")
+  assert(imported[1]:match("/" .. first .. "%-"), "first image is not the first selected")
+end
 for _, dst in pairs(tbl) do assert(io.open(dst) == nil, "export not cleaned up: " .. dst) end
 os.exit(imported[1] and 0 or 1)
