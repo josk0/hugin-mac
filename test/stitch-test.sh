@@ -4,7 +4,7 @@
 # End-to-end test of a built bundle with no photos: render three overlapping
 # views (50 degrees wide, 15 degrees apart) of a generated scene with the
 # bundle's nona, stitch them with stitch-pano (start value 45 degrees, so the
-# fit has work to do), and check the panorama's shape.
+# refit runs), and check the panorama's shape.
 # Usage: test/stitch-test.sh [BUNDLE DIR]   (default: dist/Hugin)
 set -euo pipefail
 
@@ -28,7 +28,8 @@ $HUGIN/stitch-pano --fov 45 --projection 0 -o $W/pano.tif $W/frame{1,2,3}.tif
 size=($($EXIFTOOL -s3 -ImageWidth -ImageHeight $W/pano.tif))
 print "panorama: ${size[1]} x ${size[2]}"
 # The three frames span 80 degrees: about 2.7 times as wide as high in a
-# rectilinear panorama. A wrong field of view or a lost frame changes that.
+# rectilinear panorama. A lost frame or a failed fit changes that; the shape
+# hardly depends on the fitted field of view, so this does not check its value.
 (( size[1] > 2.3 * size[2] && size[1] < 3.1 * size[2] )) \
   || { print -u2 "FAIL: unexpected panorama shape (work folder kept)"; exit 1; }
 print "OK"
