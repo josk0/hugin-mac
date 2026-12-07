@@ -124,33 +124,49 @@ run pto_gen -f $FOV -o 1.pto $IMGS
 run cpfind --multirow --celeste -o 2.pto 1.pto
 run cpclean -o 3.pto 2.pto
 run linefind -o 4.pto 3.pto
-run autooptimiser -a -o 5a.pto 4.pto
 # The EXIF field of view is only a start: darktable's lens correction and crop
-# change it. Kyoto X100F set: 54.2 deg nominal; on control points found from that
-# start, the refit gives 47.3 deg from a 54 or a 116 deg start, for 4 and 9 frames.
-# Refit v and distortion b of the shared lens (pto_gen links all frames to image
-# 0's lens), anchored on image 0's position. Keep the result only if both errors
-# parse, it stays within 25 % of the start, and it does not raise the error. The
-# window does most of the work: with more free variables the error rarely rises.
+# change it. Kyoto X100F set: 54.2 deg nominal; with control points found from
+# that start, 4 and 9 frames fit 47.3-47.7 deg, 2 frames 49.9 deg.
+# autooptimiser -a refits v by itself when the control points allow (it did for
+# 4 and 9 frames, not for 2). Then v and distortion b of the shared lens (pto_gen
+# links all frames to image 0's lens) are refit once more, anchored on image 0's
+# position; that result counts only if both errors parse and the error does not
+# rise. Whatever v results must stay within 25 % of the start; otherwise, and with
+# --fixed-fov, only the image positions are optimised, at the start value.
 mean_err() { checkpto $1 2>/dev/null | awk -F: '/Mean error/{gsub(/ /,"",$2); print $2; exit}' }
 hfov0()    { awk '/^i /{for(i=1;i<=NF;i++) if($i ~ /^v/){print substr($i,2); exit}}' $1 }
 try() {  # like run, but a failure only returns non-zero
   print -r -- "+ $*" >> $LOG
   perl -e $TIMEOUT_PL $TMO "$@" < /dev/null >> $LOG 2>&1
 }
-base=5a.pto
+in_window() { [[ $1 =~ $NUM ]] && perl -e 'exit !(abs($ARGV[0]/$ARGV[1]-1) <= 0.25)' $1 $FOV }
+positions_only() {  # -> 5f.pto: pairwise start, then y/p/r of images 1.. only
+  run autooptimiser -p -o 5p.pto 4.pto
+  run pto_var --opt 'y,p,r,!y0,!p0,!r0' -o 5pv.pto 5p.pto
+  run autooptimiser -n -o 5f.pto 5pv.pto
+}
 if (( FIXED )); then
+  positions_only; base=5f.pto
   print -r -- "fixed hfov $FOV" >> $LOG
-elif try pto_var --opt 'y,p,r,!y0,!p0,!r0,v0,b0' -o 5v.pto 5a.pto && try autooptimiser -n -o 5b.pto 5v.pto; then
-  e_a=$(mean_err 5a.pto) e_b=$(mean_err 5b.pto) v_b=$(hfov0 5b.pto)
-  if [[ $e_a =~ $NUM && $e_b =~ $NUM && $v_b =~ $NUM ]] && perl -e \
-       'my($ea,$eb,$v,$f)=@ARGV; exit !(abs($v/$f-1) <= 0.25 && $eb <= $ea)' $e_a $e_b $v_b $FOV; then
-    print -r -- "refined hfov $FOV -> $v_b, mean error $e_a -> $e_b" >> $LOG; base=5b.pto
-  else
-    print -r -- "kept hfov $FOV (refit: hfov '$v_b', mean error '$e_a' -> '$e_b')" >> $LOG
-  fi
 else
-  print -r -- "kept hfov $FOV (refit failed)" >> $LOG
+  run autooptimiser -a -o 5a.pto 4.pto
+  base=5a.pto
+  if try pto_var --opt 'y,p,r,!y0,!p0,!r0,v0,b0' -o 5v.pto 5a.pto && try autooptimiser -n -o 5b.pto 5v.pto; then
+    e_a=$(mean_err 5a.pto) e_b=$(mean_err 5b.pto)
+    if [[ $e_a =~ $NUM && $e_b =~ $NUM ]] && perl -e 'exit !($ARGV[1] <= $ARGV[0])' $e_a $e_b; then
+      base=5b.pto
+    fi
+    print -r -- "refit: mean error $e_a (5a) -> $e_b (5b); using $base" >> $LOG
+  else
+    print -r -- "refit failed; using 5a.pto" >> $LOG
+  fi
+  v=$(hfov0 $base)
+  if in_window $v; then
+    print -r -- "hfov $FOV -> $v" >> $LOG
+  else
+    print -r -- "hfov $FOV -> '$v' is more than 25 % off; keeping $FOV" >> $LOG
+    positions_only; base=5f.pto
+  fi
 fi
 run autooptimiser -m -l -s -o 5.pto $base
 run pano_modify ${PROJ:+--projection=$PROJ} --fov=AUTO --canvas=AUTO --crop=AUTO \
