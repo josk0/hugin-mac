@@ -1,10 +1,10 @@
 # Hugin for Apple Silicon
 
-Builds Hugin 2026.0.0 natively for arm64 macOS. Upstream offers only an Intel build of 2019.2. This repo holds the build recipe; it offers no binaries to download yet.
+Builds Hugin 2026.0.0 natively for arm64 macOS. Upstream offers only an Intel build of 2019.2. This repo holds the build recipe. An unsigned test build for macOS 26 or newer is on the [releases page](https://github.com/josk0/hugin-mac/releases); a signed and notarized one is planned.
 
 `./build.sh` builds libpano13, vigra and enblend-enfuse from source into `./stage`, takes everything else from Homebrew, and builds Hugin in upstream's self-contained bundle mode (`MAC_SELF_CONTAINED_BUNDLE`). The result is `dist/Hugin/`: five ad-hoc-signed apps with all dylibs inside, and `tools_mac/` with links to the command-line tools. `SKIP_DEPS=1 ./build.sh` rebuilds only Hugin. Source archives are pinned by SHA-256. `check-bundle.py` resolves every library reference in the bundle and fails unless it lands inside its own app; the build runs it after deleting dead runpaths. wxWidgets is pinned to 3.2: a 2025 arm64 attempt crashed at launch with wx 3.3.1.
 
-`build.sh` installs its Homebrew dependencies itself (`brew install`, list at the top of the script), so run it only where that is fine. Homebrew bottles set the minimum macOS: a build on macOS 26 runs on macOS 26 or newer. A build on macOS 15 with `MACOSX_DEPLOYMENT_TARGET=15.0` gives a bundle for macOS 15 or newer: the CI builds one and stitches a test scene with it, but its apps have not been opened on a real macOS 15. Copy it with `rsync -a` (keeps the symlinks), not a browser or AirDrop, so it gets no quarantine flag.
+`build.sh` installs its Homebrew dependencies itself (`brew install`, list at the top of the script), so run it only where that is fine. Homebrew bottles set the minimum macOS: a build on macOS 26 runs on macOS 26 or newer. A build on macOS 15 with `MACOSX_DEPLOYMENT_TARGET=15.0` gives a bundle for macOS 15 or newer: the CI builds one and stitches a test scene with it, but its apps have not been opened on a real macOS 15. Copy it with `rsync -a` (keeps the symlinks), not a browser or AirDrop, so it gets no quarantine flag. A downloaded test build has the flag: remove it with `xattr -cr <Hugin folder>`.
 
 ## Installing
 
