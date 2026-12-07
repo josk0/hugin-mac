@@ -19,8 +19,8 @@
 +  IF(APPLE)
 +    # Apple clang has no OpenMP runtime of its own: it needs a compiler flag of more
 +    # than one word plus the header and library of a separate libomp. The imported
-+    # targets carry all of these. Use -DOpenMP_ROOT=<libomp prefix> if it is not found.
-+    LINK_LIBRARIES(OpenMP::OpenMP_C OpenMP::OpenMP_CXX)
++    # target carries all three. Use -DOpenMP_ROOT=<libomp prefix> if it is not found.
++    LINK_LIBRARIES(OpenMP::OpenMP_CXX)
 +  ELSE()
 +    ADD_COMPILE_OPTIONS(${OpenMP_CXX_FLAGS})
 +  ENDIF()
