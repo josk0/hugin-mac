@@ -29,7 +29,8 @@ Homebrew bottles set the minimum macOS: a build on macOS 26 runs on macOS 26 or 
 ## Open work
 
 - Test the darktable export in the GUI (needs a person at the screen): launched from Finder; success; review quit without saving (expect cancel) and with saving; the imported panorama has an empty history stack, no auto-applied lens correction, and clean transparent edges (the TIFF has an alpha channel).
-- Install on a second Mac when it is online: `rsync` the bundle (now with `stitch-pano`), then `darktable/install.sh` there.
+- When the second Mac is online:
+  - Then `rsync -a --delete dist/Hugin/ <host>:Applications/Hugin/` (carries `stitch-pano`), `check-bundle.py` there, and `darktable/install.sh` on the second Mac.
 - Stitch a real 5D II set (raw → darktable → panorama) when the camera is back, and check the fitted field of view.
 
 Later, community release:
