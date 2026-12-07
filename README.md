@@ -1,10 +1,10 @@
 # Hugin for Apple Silicon
 
-Builds Hugin 2026.0.0 natively for arm64 macOS. Upstream offers only an Intel build of 2019.2.
+Builds Hugin 2026.0.0 natively for arm64 macOS. Upstream offers only an Intel build of 2019.2. This repo holds the build recipe; it offers no binaries to download yet.
 
 `./build.sh` builds libpano13, vigra and enblend-enfuse from source into `./stage`, takes everything else from Homebrew, and builds Hugin in upstream's self-contained bundle mode (`MAC_SELF_CONTAINED_BUNDLE`). The result is `dist/Hugin/`: five ad-hoc-signed apps with all dylibs inside, and `tools_mac/` with links to the command-line tools. `SKIP_DEPS=1 ./build.sh` rebuilds only Hugin. Source archives are pinned by SHA-256. `check-bundle.py` resolves every library reference in the bundle and fails unless it lands inside its own app; the build runs it after deleting dead runpaths. wxWidgets is pinned to 3.2: a 2025 arm64 attempt crashed at launch with wx 3.3.1.
 
-`build.sh` installs its Homebrew dependencies itself (`brew install`, list at the top of the script), so run it only where that is fine. Homebrew bottles set the minimum macOS: a build on macOS 26 runs on macOS 26 or newer. Copy it with `rsync -a` (keeps the symlinks), not a browser or AirDrop, so it gets no quarantine flag.
+`build.sh` installs its Homebrew dependencies itself (`brew install`, list at the top of the script), so run it only where that is fine. Homebrew bottles set the minimum macOS: a build on macOS 26 runs on macOS 26 or newer. A build on macOS 15 with `MACOSX_DEPLOYMENT_TARGET=15.0` gives a bundle for macOS 15 or newer: the CI builds one and stitches a test scene with it, but its apps have not been opened on a real macOS 15. Copy it with `rsync -a` (keeps the symlinks), not a browser or AirDrop, so it gets no quarantine flag.
 
 ## Installing
 
@@ -31,8 +31,8 @@ Copy `dist/Hugin` to `~/Applications/Hugin`, on this Mac or another one: `rsync 
 - Stitch a real 5D II set (raw → darktable → panorama) and check the fitted field of view; the camera table's 5D II entry is untested.
 - Read crop factors from a user config file as well as the built-in camera table. darktable cannot pass `--crop` or `--fov`, so a darktable user with another camera now gets exit 3.
 
-Later, community release:
-- Build all dependencies from source for an older minimum macOS (e.g. 13), in upstream's `mac/ExternalPrograms` style, so upstream can merge one script set.
+For a release with binaries:
+- Minimum macOS: build the release on macOS 15 (see above) and test the apps there. For anything older, or for a merge upstream, build all dependencies from source in upstream's `mac/ExternalPrograms` style.
 - Sign every binary and dylib with Developer ID and the hardened runtime; notarize and staple a DMG. `Hugin.app/Contents/Resources/HuginStitchProject.app` is a symlink out of the bundle, which `codesign --verify --strict` rejects; embed a copy or change the lookup (`check-bundle.py` then needs nested-app support).
 - Replace the `@rpath` folder search in `hugin-bundle-rpath-libs.diff` with per-image resolution; offer the patches upstream (diagnose FLANN's `-llz4` link line first; prefer `OpenMP::OpenMP_CXX` targets).
 - Coordinate with the Hugin developers on the hugin-ptx list before release; publish the corresponding GPL sources and `BUILD-INFO.txt` with each release.

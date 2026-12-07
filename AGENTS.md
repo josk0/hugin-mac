@@ -7,7 +7,9 @@
 - `./build.sh` builds everything into `dist/Hugin` (it runs `brew install` first). `SKIP_DEPS=1 ./build.sh` rebuilds only Hugin.
 - `python3 -I check-bundle.py dist/Hugin` must report 0 errors. Run it on every installed copy too.
 - `lua darktable/test/mock_test.lua <hugin_stitch.lua> <stitch-pano> <src dir> <tmp dir> <img>...` runs the darktable export callbacks against a mock darktable (`brew install lua`).
+- `test/stitch-test.sh [bundle dir]` stitches three generated frames with the bundle's own tools; it needs no photos and takes a few seconds.
 - A real check of `stitch-pano`: `dist/Hugin/stitch-pano -o <new file>.tif <2 or more overlapping images>`.
+- `.github/workflows/build.yml` runs the build, the bundle check and the stitch test on a GitHub Apple Silicon runner: on pushes and pull requests that touch the build, and every Monday. It uploads logs only, never the bundle.
 
 ## Rules
 
@@ -18,4 +20,4 @@
 - Every change to upstream code is a patch in `patches/` or a checked edit in `build.sh`. A patch taken from elsewhere names its source and licence in a header.
 - New source files start with the copyright line and `SPDX-License-Identifier: GPL-2.0-or-later`.
 - Keep tracked files free of personal setup: no host names, user paths or notes about one person's machines. Those go in a gitignored `CLAUDE.md`.
-- Commit messages: `Area: short description` (areas so far: Build, Stitch, Docs, Git).
+- Commit messages: `Area: short description` (areas so far: Build, Stitch, Docs, Git, CI).

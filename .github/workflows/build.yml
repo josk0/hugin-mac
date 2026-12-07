@@ -1,0 +1,60 @@
+# Copyright (C) 2026 Johannes Himmelreich
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Builds the bundle from scratch on a GitHub Apple Silicon runner and stitches a
+# generated test scene. No caching: the point is that the recipe still works with
+# the Homebrew versions of the day. The bundle itself is not uploaded.
+# The macOS 15 job shows that a build on the older system gives a bundle with
+# that minimum macOS (Homebrew's bottles there target it).
+name: build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'LICENSE', 'darktable/**']
+  pull_request:
+    paths-ignore: ['**.md', 'LICENSE', 'darktable/**']
+  schedule:
+    - cron: '17 5 * * 1'  # Mondays: catches breakage from Homebrew updates
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            target: '26.0'
+          - os: macos-15
+            target: '15.0'
+    env:
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: ./build.sh
+      - name: Check the bundle
+        run: python3 -I check-bundle.py dist/Hugin
+      - name: Stitch the test scene
+        run: test/stitch-test.sh dist/Hugin
+      - name: Build manifest
+        if: always()
+        run: cat dist/Hugin/BUILD-INFO.txt
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-logs-${{ matrix.os }}
+          if-no-files-found: ignore
+          path: |
+            dist/Hugin/BUILD-INFO.txt
+            build/hugin-configure.log
