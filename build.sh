@@ -154,4 +154,7 @@ for app in $DIST/Hugin/*.app; do codesign --verify "$app"; done
     little-cms2 libtiff jpeg-turbo libpng sqlite lz4 libomp zstd brotli openjph
 } > $DIST/Hugin/BUILD-INFO.txt
 
+# The panorama script for darktable (see README), next to the tools it calls.
+install -m 755 $ROOT/stitch-pano $DIST/Hugin/stitch-pano
+
 print "Done: $DIST/Hugin"

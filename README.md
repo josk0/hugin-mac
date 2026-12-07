@@ -8,7 +8,7 @@ Homebrew bottles set the minimum macOS: a build on macOS 26 runs on macOS 26 or 
 
 ## Installed copies
 
-`~/Applications/Hugin` on two Macs, copied with `rsync -a --delete dist/Hugin/ <host>:Applications/Hugin/`; `BUILD-INFO.txt` there says what it was built from. Run `check-bundle.py` on the copy after installing, and `smoke-test.sh <Hugin folder> <image folder> <new work folder>` to stitch a test set with the bundled tools only.
+`~/Applications/Hugin` on two Macs, copied with `rsync -a --delete dist/Hugin/ <host>:Applications/Hugin/`; `BUILD-INFO.txt` there says what it was built from. Run `check-bundle.py` on the copy after installing, and stitch a test set with `<copy>/stitch-pano -o <new file>.tif <images>`.
 
 ## Using the bundle
 
@@ -16,11 +16,21 @@ Homebrew bottles set the minimum macOS: a build on macOS 26 runs on macOS 26 or 
 - The first GUI stitch of images in `~/Documents` (or other protected folders) waits on a macOS privacy prompt ("PTBatcherGUI would like to access files in your Documents folder"); stitching sits at 0% CPU until it is answered.
 - Command-line stitching: call the tools through `tools_mac/`. `hugin_executor` there finds `exiftool` only on `PATH` (add `PTBatcherGUI.app/Contents/Resources/ExifTool`), and it looks for its metadata arg file in the wrong folder, so the output gets no EXIF data. The GUI stitcher (PTBatcherGUI, also `PTBatcherGUI -b -o project.pto prefix`) has neither problem. Called directly from `Hugin.app/Contents/MacOS`, `hugin_executor` cannot find `nona` and hangs.
 
+## Panoramas from darktable
+
+`stitch-pano` (copied into the bundle folder by `build.sh`) stitches a set of images with no manual control points, using only the bundled tools: `pto_gen` → `cpfind --multirow --celeste` → `cpclean` → `linefind` → `autooptimiser -a` → field-of-view refit → `autooptimiser -m -l -s` (picks the projection) → `pano_modify` → `hugin_executor`. Then it copies EXIF from the first frame with the bundled ExifTool, without darktable's edit history, lens data and maker notes. `stitch-pano -h` lists the options and exit codes; each run logs to `stitch.log` in its work folder under `$TMPDIR`, kept on failure.
+
+- **Field of view.** Never let Hugin derive it from darktable's TIFFs: darktable writes a wrong `FocalPlaneXResolution`, and `pto_gen` then guesses 116° for the X100F. The script takes `FocalLength` and a crop factor from its camera table (X100F, Canon EOS 5D Mark II; `--crop` or `--fov` for others) as the start value, then refits it. The fitted value is used only if it stays within 25 % and does not raise the error. The Kyoto set fits 47.3° against 54.2° nominal, probably because of darktable's lens correction; 4 and 9 frames agree, and the mean control-point error drops from 0.70 to 0.52 px (at `pto_gen`'s small canvas). The refit is unstable when `cpfind` ran from a badly wrong start (38–53° from 116°), so the table matters.
+- **Inputs.** All frames must share camera, focal length and orientation (exit 3 otherwise). The 5D II entry is checked against real EXIF (Model string, focal length) but no 5D II panorama has been stitched yet.
+- **Mean error** printed at the end is in output pixels, so it grows with the canvas; compare runs only at the same canvas size.
+
+**darktable**: `darktable/install.sh` copies `hugin_stitch.lua` into `~/.config/darktable/lua/` and adds `require "hugin_stitch"` to `luarc`. Run it on each Mac after installing the bundle, then restart darktable. In the export module, choose the target "stitch panorama (Hugin)" and the format TIFF at 16 bit (it refuses 8 bit). The panorama `<first>-<last>_pano.tif` is imported next to the first source image. The option "review in Hugin before stitching" opens the prepared project in Hugin; save and quit Hugin to stitch it. `darktable/test/mock_test.lua` runs the export callbacks against a mock darktable (`brew install lua`); a darktable 5.6.0 started with a scratch `--configdir` loads the script without errors.
+
 ## Open work
 
-Next (new session): automate stitching end to end and run it from darktable.
-- A script that takes a set of images and needs no manual control points: `pto_gen` → `cpfind --multirow --celeste` → `cpclean` → `linefind` → `autooptimiser -a -m -l -s` → `pano_modify --projection=1 --fov=AUTO --canvas=AUTO --crop=AUTO` → PTBatcherGUI or `hugin_executor`. This chain stitched the 9-frame Kyoto test set (`~/Documents/stitch-test`) cleanly; choose the projection by field of view, and handle EXIF (see above). `smoke-test.sh` is a first version of this chain. Its TIFFs lack the X100F crop factor, so `pto_gen` guesses the field of view: nine frames still optimised to a 4.5 px mean error, four frames only to 24 px. Pass the lens field of view (about 54° for the X100F's 23 mm) or a crop factor.
-- darktable integration: a Lua script that exports the selected images as 16-bit TIFF and passes them to that script, then imports the result (darktable ships a `hugin` contrib Lua script to start from).
+- Test the darktable export in the GUI, including review mode (needs a person at the screen).
+- Install on a second Mac when it is online: `rsync` the bundle (now with `stitch-pano`), then `darktable/install.sh` there.
+- Stitch a real 5D II set (raw → darktable → panorama) when the camera is back, and check the fitted field of view.
 
 Later, community release:
 - Build all dependencies from source for an older minimum macOS (e.g. 13), in upstream's `mac/ExternalPrograms` style, so upstream can merge one script set.

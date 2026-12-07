@@ -1,0 +1,142 @@
+#!/bin/zsh
+# stitch-pano: stitch overlapping images into a panorama with no manual control
+# points, using only the tools in the self-contained Hugin bundle.
+#
+# Usage: stitch-pano [options] -o OUT.tif IMAGE...
+#   -o FILE         output TIFF (must not exist)
+#   --fov DEG       start value for the horizontal field of view of each image;
+#                   overrides the camera table (the fit refines it within 25 %)
+#   --crop FACTOR   sensor crop factor, for a camera the built-in table lacks
+#   --projection N  output projection (0 rectilinear, 1 cylindrical, 2 equirectangular, ...);
+#                   default: chosen by autooptimiser -s
+#   --review        open the prepared project in Hugin; save and quit Hugin to stitch it
+#   --keep          keep the work folder after success
+#   --timeout SEC   limit for each tool (default 1800)
+#   --hugin DIR     Hugin bundle folder (default $HUGIN_DIR, else the folder this
+#                   script sits in if it holds tools_mac, else ~/Applications/Hugin)
+#
+# Exit codes: 0 done, 2 usage, 3 field of view unknown or inputs mixed,
+# 4 images not connected, 5 a tool failed, 6 review cancelled.
+# Every tool's output goes to stitch.log in the work folder; on failure the
+# folder is kept and its path printed.
+set -uo pipefail
+
+SELF=${0:A}   # inside a function $0 is the function's name
+usage() { sed -n '4,18p' $SELF | sed 's/^# \{0,1\}//' >&2; exit 2 }
+die()   { local code=$1; shift; print -u2 "stitch-pano: $*"; [[ -n ${WORK:-} ]] && print -u2 "stitch-pano: log: $WORK/stitch.log"; exit $code }
+
+# Crop factor by EXIF Model. FocalLength in the TIFF is the real focal length;
+# darktable's exported FocalPlane*Resolution is wrong, so Hugin's own guess is too.
+typeset -A CROP=(
+  'X100F'                 1.53   # Fujifilm X100F, APS-C 23.6 mm
+  'Canon EOS 5D Mark II'  1.0    # full frame
+)
+
+OUT= FOV= CROPF= PROJ= REVIEW=0 KEEP=0 TMO=1800
+HUGIN=${HUGIN_DIR:-$HOME/Applications/Hugin}
+[[ -n ${HUGIN_DIR:-} || ! -d ${SELF:h}/tools_mac ]] || HUGIN=${SELF:h}
+while (( $# )); do
+  case $1 in
+    -o) OUT=$2; shift 2 ;;
+    --fov) FOV=$2; shift 2 ;;
+    --crop) CROPF=$2; shift 2 ;;
+    --projection) PROJ=$2; shift 2 ;;
+    --review) REVIEW=1; shift ;;
+    --keep) KEEP=1; shift ;;
+    --timeout) TMO=$2; shift 2 ;;
+    --hugin) HUGIN=$2; shift 2 ;;
+    -h|--help) usage ;;
+    --) shift; break ;;
+    -*) print -u2 "unknown option $1"; usage ;;
+    *) break ;;
+  esac
+done
+IMGS=(${@:A})
+[[ -n $OUT ]] || usage
+(( ${#IMGS} >= 2 )) || die 2 "need at least two images"
+OUT=${OUT:A}
+[[ ! -e $OUT ]] || die 2 "$OUT exists"
+[[ -d ${OUT:h} ]] || die 2 "no folder ${OUT:h}"
+for f in $IMGS; do [[ -r $f ]] || die 2 "cannot read $f"; done
+[[ -x $HUGIN/tools_mac/nona ]] || die 2 "no Hugin bundle in $HUGIN"
+
+EXIFTOOL_DIR=$HUGIN/PTBatcherGUI.app/Contents/Resources/ExifTool
+export PATH=$HUGIN/tools_mac:$EXIFTOOL_DIR:/usr/bin:/bin   # nothing from Homebrew
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/stitch-pano.XXXXXX") || die 5 "mktemp failed"
+LOG=$WORK/stitch.log
+cd $WORK
+
+# run TOOL ARGS...: log it, enforce the timeout, fail with exit 5
+run() {
+  print -r -- "+ $*" >> $LOG
+  perl -e 'alarm shift; exec @ARGV or die "exec $ARGV[0]: $!\n"' $TMO "$@" < /dev/null >> $LOG 2>&1 \
+    || die 5 "$1 failed (exit $?)"
+}
+
+# --- field of view -----------------------------------------------------------
+# One value for all frames, so all must share model, focal length and orientation.
+meta=$(exiftool -q -q -f -n -p '$Model|$FocalLength|$ImageWidth|$ImageHeight' $IMGS 2>>$LOG)
+(( $(print -r -- $meta | sort -u | wc -l) == 1 )) \
+  || die 3 "inputs differ in camera, focal length or orientation:"$'\n'"$meta"
+IFS='|' read -r MODEL FL W H <<< ${${(f)meta}[1]}
+if [[ -z $FOV ]]; then
+  [[ -n $CROPF ]] || CROPF=${CROP[$MODEL]:-}
+  [[ -n $CROPF ]] || die 3 "unknown camera '$MODEL': pass --crop or --fov"
+  [[ $FL =~ '^[0-9]+([.][0-9]+)?$' ]] && (( FL > 0 )) || die 3 "no focal length in EXIF: pass --fov"
+  # the sensor's long side is 36 mm / crop; the pixel width spans it in landscape
+  FOV=$(perl -e 'my($c,$f,$w,$h)=@ARGV; my $long=36/$c; my $sw=$w>=$h ? $long : $long*$w/$h;
+                 printf "%.3f", 2*atan2($sw/2,$f)*45/atan2(1,1)' $CROPF $FL $W $H)
+fi
+print -r -- "camera '$MODEL' focal ${FL}mm ${W}x${H} crop ${CROPF:-n/a} -> hfov $FOV" >> $LOG
+
+# --- control points and optimisation ------------------------------------------
+run pto_gen -f $FOV -o 1.pto $IMGS
+run cpfind --multirow --celeste -o 2.pto 1.pto
+run cpclean -o 3.pto 2.pto
+run linefind -o 4.pto 3.pto
+run autooptimiser -a -o 5a.pto 4.pto
+# The EXIF field of view is only a start: darktable's lens correction and crop
+# change it (Kyoto X100F set: 54.2 deg nominal, 47.3 deg fitted, from 54 and from
+# 116 alike). Refine it with distortion b, anchored on image 0, and keep the
+# result only if it stays within 25 % of the start and does not raise the error.
+mean_err() { checkpto $1 2>/dev/null | awk -F: '/Mean error/{print $2+0; exit}' }
+hfov_of()  { awk '/^i /{for(i=1;i<=NF;i++) if($i ~ /^v[0-9.]+$/){print substr($i,2); exit}}' $1 }
+run pto_var --opt 'y,p,r,!y0,!p0,!r0,v0,b0' -o 5v.pto 5a.pto
+run autooptimiser -n -o 5b.pto 5v.pto
+e_a=$(mean_err 5a.pto) e_b=$(mean_err 5b.pto) v_b=$(hfov_of 5b.pto)
+if perl -e 'exit !($ARGV[2] ne "" && abs($ARGV[2]/$ARGV[3]-1) <= 0.25 && $ARGV[1] <= $ARGV[0])' "$e_a" "$e_b" "$v_b" $FOV; then
+  print -r -- "refined hfov $FOV -> $v_b, mean error $e_a -> $e_b" >> $LOG; base=5b.pto
+else
+  print -r -- "kept hfov $FOV (refit gave $v_b, mean error $e_a -> $e_b)" >> $LOG; base=5a.pto
+fi
+run autooptimiser -m -l -s -o 5.pto $base
+run pano_modify ${PROJ:+--projection=$PROJ} --fov=AUTO --canvas=AUTO --crop=AUTO \
+    --ldr-file=TIF --ldr-compression=LZW -o pano.pto 5.pto
+
+connected() { checkpto pano.pto > check.log 2>&1; cat check.log >> $LOG; grep -q 'All images are connected' check.log }
+if (( REVIEW )); then
+  print "stitch-pano: review in Hugin, then save (⌘S) and quit"
+  # -W waits until Hugin quits; -n starts a new instance even if Hugin is open
+  open -W -n -a $HUGIN/Hugin.app --args $WORK/pano.pto || die 6 "could not open Hugin"
+  [[ pano.pto -nt 5.pto ]] || die 6 "project not saved in Hugin; nothing stitched"
+fi
+connected || die 4 "images not connected (too little overlap or too few control points)"
+grep -A3 'Control points statistics' check.log | sed -n 2p | sed 's/^/stitch-pano: /'
+
+# --- stitch -----------------------------------------------------------------
+run hugin_executor --stitching --prefix=pano pano.pto
+[[ -s pano.tif ]] || die 5 "no pano.tif"
+
+# EXIF from the first frame (camera, date, exposure), without darktable's edit
+# history (darktable would replay it on the panorama), orientation, or lens data
+# and maker notes (darktable's lens correction could apply itself to the result).
+run exiftool -q -m -overwrite_original -TagsFromFile ${IMGS[1]} -all:all \
+    --XMP-darktable:all --XMP-xmpMM:all --Orientation --MakerNotes:all \
+    --FocalLength --FocalLengthIn35mmFormat --Lens --LensInfo --LensMake --LensModel \
+    --LensSerialNumber --FocalPlaneXResolution --FocalPlaneYResolution \
+    --FocalPlaneResolutionUnit pano.tif
+
+mv pano.tif $OUT || die 5 "cannot write $OUT"
+print "stitch-pano: $OUT"
+if (( KEEP )); then print "stitch-pano: work folder $WORK"; else rm -rf $WORK; fi
+exit 0
