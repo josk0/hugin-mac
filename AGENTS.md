@@ -1,0 +1,21 @@
+# Working on hugin-mac
+
+`README.md` is the user documentation: what the build does, how to install and use it, known problems and open work. Read it first. This file holds the rules for changing the repo.
+
+## Build and test
+
+- `./build.sh` builds everything into `dist/Hugin` (it runs `brew install` first). `SKIP_DEPS=1 ./build.sh` rebuilds only Hugin.
+- `python3 -I check-bundle.py dist/Hugin` must report 0 errors. Run it on every installed copy too.
+- `lua darktable/test/mock_test.lua <hugin_stitch.lua> <stitch-pano> <src dir> <tmp dir> <img>...` runs the darktable export callbacks against a mock darktable (`brew install lua`).
+- A real check of `stitch-pano`: `dist/Hugin/stitch-pano -o <new file>.tif <2 or more overlapping images>`.
+
+## Rules
+
+- The bundle stays self-contained: every library reference resolves inside its own app.
+- `stitch-pano` calls only the bundled tools (its `PATH` has no Homebrew) and never writes over an existing file.
+- The panorama never gets darktable's edit history or lens data from the source frames; darktable would apply them again.
+- Every source archive is pinned by SHA-256 in `build.sh`. Update the hash together with the version.
+- Every change to upstream code is a patch in `patches/` or a checked edit in `build.sh`. A patch taken from elsewhere names its source and licence in a header.
+- New source files start with the copyright line and `SPDX-License-Identifier: GPL-2.0-or-later`.
+- Keep tracked files free of personal setup: no host names, user paths or notes about one person's machines. Those go in a gitignored `CLAUDE.md`.
+- Commit messages: `Area: short description` (areas so far: Build, Stitch, Docs, Git).

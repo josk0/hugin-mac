@@ -1,4 +1,6 @@
 #!/bin/zsh
+# Copyright (C) 2026 Johannes Himmelreich
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Install the darktable export target "stitch panorama (Hugin)" on this Mac:
 # copy hugin_stitch.lua into darktable's Lua folder and load it from luarc.
 # Needs stitch-pano in the installed Hugin folder (build.sh puts it there).

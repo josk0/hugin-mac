@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Johannes Himmelreich
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Check that every Mach-O file in a folder of .app bundles is self-contained.
 
 For each Mach-O image (found by magic bytes, not by name or mode):

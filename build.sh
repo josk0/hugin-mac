@@ -1,4 +1,6 @@
 #!/bin/zsh
+# Copyright (C) 2026 Johannes Himmelreich
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Build a self-contained Hugin for Apple Silicon into ./dist/Hugin.
 # Dependencies Homebrew lacks are built into ./stage; Hugin's own bundle mode
 # (MAC_SELF_CONTAINED_BUNDLE) copies every non-system dylib into the apps.

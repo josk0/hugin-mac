@@ -23,6 +23,8 @@
 # Every tool's output goes to stitch.log in the work folder; on failure the
 # folder is kept and its path printed.
 set -uo pipefail
+# Copyright (C) 2026 Johannes Himmelreich
+# SPDX-License-Identifier: GPL-2.0-or-later
 
 SELF=${0:A}   # inside a function $0 is the function's name
 usage() { sed -n '2,/^set /p' $SELF | sed '$d' | sed 's/^# \{0,1\}//' >&2; exit 2 }

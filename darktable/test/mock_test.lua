@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 Johannes Himmelreich
+-- SPDX-License-Identifier: GPL-2.0-or-later
 -- Offline test: runs hugin_stitch.lua's export callbacks against a mock
 -- darktable module. Usage: lua mock_test.lua <hugin_stitch.lua> <stitch-pano> <src dir> <tmp dir> <img>...
 local lua_file, script, srcdir, tmp = arg[1], arg[2], arg[3], arg[4]

@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 Johannes Himmelreich
+-- SPDX-License-Identifier: GPL-2.0-or-later
 --[[
 hugin_stitch: darktable export target "stitch panorama (Hugin)".
 

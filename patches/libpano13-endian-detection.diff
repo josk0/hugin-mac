@@ -1,3 +1,9 @@
+From MacPorts, unchanged below this header: graphics/libpano13/files/patch-endian-detection.diff
+in https://github.com/macports/macports-ports (commit 2e2cd8b0826442f7bc8c7ad4350d5170b5d55a6c).
+Copyright (c) 2004-2026, The MacPorts Project. Redistributed under the MacPorts BSD 3-clause
+licence: https://github.com/macports/macports-ports/blob/master/LICENSE
+It patches libpano13 (GPL-2.0-or-later). patch(1) ignores this header.
+
 --- panorama.h.orig	2022-01-22 10:22:19.000000000 +0100
 +++ panorama.h	2022-01-22 10:22:34.000000000 +0100
 @@ -45,7 +45,16 @@
