@@ -35,7 +35,7 @@ Copy `dist/Hugin` to `~/Applications/Hugin`, on this Mac or another one: `rsync 
 For a release with binaries:
 - Minimum macOS: build the release on macOS 15 (see above) and test the apps there. For anything older, or for a merge upstream, build all dependencies from source in upstream's `mac/ExternalPrograms` style.
 - Sign every binary and dylib with Developer ID and the hardened runtime; notarize and staple a DMG. `Hugin.app/Contents/Resources/HuginStitchProject.app` is a symlink out of the bundle, which `codesign --verify --strict` rejects; embed a copy or change the lookup (`check-bundle.py` then needs nested-app support).
-- Replace the `@rpath` folder search in `hugin-bundle-rpath-libs.diff` with per-image resolution; offer the patches upstream. The `-llz4` problem is FLANN's, not Hugin's (see below): report it to FLANN or Homebrew.
+- Replace the `@rpath` folder search in `hugin-bundle-rpath-libs.diff` with per-image resolution; offer the patches upstream. The `-llz4` problem is FLANN's, not Hugin's (see below).
 - Coordinate with the Hugin developers on the hugin-ptx list before release; publish the corresponding GPL sources and `BUILD-INFO.txt` with each release.
 
 ## Fixes the build applies
