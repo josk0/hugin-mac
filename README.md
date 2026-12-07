@@ -14,7 +14,7 @@ Copy `dist/Hugin` to `~/Applications/Hugin`, on this Mac or another one: `rsync 
 
 - The five apps must stay together in one folder: `Hugin.app` finds `HuginStitchProject.app` through a symlink to its sibling.
 - The first GUI stitch of images in `~/Documents` (or other protected folders) waits on a macOS privacy prompt ("PTBatcherGUI would like to access files in your Documents folder"); stitching sits at 0% CPU until it is answered.
-- GPU remapping (`nona -g`, or "Use GPU for remapping" in the preferences) gives the same result as the CPU for 8-bit and 16-bit RGB images, tested up to 12000 x 8000 on an M4 Pro with macOS 26. With greyscale input it stops with "Unsupported framebuffer format"; leave the option off for those.
+- GPU remapping (`nona -g`, or "Use GPU for remapping" in the preferences) gives the same result as the CPU for 8-bit and 16-bit RGB images, tested up to 12000 x 8000 on an M4 Pro with macOS 26. With greyscale input it stops with "Unsupported framebuffer format"; leave the option off for those ([bug 2191159](https://bugs.launchpad.net/hugin/+bug/2191159)).
 - Command-line stitching: call the tools through `tools_mac/`. `hugin_executor` there finds `exiftool` only on `PATH` (add `PTBatcherGUI.app/Contents/Resources/ExifTool`), and it looks for its metadata arg file in the wrong folder, so the output gets no EXIF data. The GUI stitcher (PTBatcherGUI, also `PTBatcherGUI -b -o project.pto prefix`) has neither problem. Called directly from `Hugin.app/Contents/MacOS`, `hugin_executor` cannot find `nona` and hangs.
 
 ## Panoramas from darktable
