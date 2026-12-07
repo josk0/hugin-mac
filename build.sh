@@ -105,8 +105,8 @@ rmdir $TMPX
 
 # --- Hugin ---
 # Fixes: drop the hard-coded 10.9 deployment target; link lz4 explicitly (FLANN's
-# exported link line passes it as a bad relative path). OpenMP: Apple clang plus
-# Homebrew libomp. Bundle mode looks for its inputs in mac/ExternalPrograms/repository.
+# flann.pc is malformed and loses it). OpenMP: CMake's own module
+# finds Homebrew's libomp through OpenMP_ROOT. Bundle mode looks for its inputs in mac/ExternalPrograms/repository.
 # Bundle mode needs "Unix Makefiles": Ninja misses a dependency on the translations.
 rm -rf $DIST  # no stale result survives a failed build
 unpack hugin-$HUGIN.tar.bz2 hugin-$HUGIN
@@ -114,18 +114,16 @@ sed -i '' 's|^  set(CMAKE_OSX_DEPLOYMENT_TARGET "10.9")|  # deployment target se
 if grep -q 'CMAKE_OSX_DEPLOYMENT_TARGET "10.9"' CMakeLists.txt; then
   print -u2 "deployment-target edit did not apply"; exit 1
 fi
-patch -p0 < $ROOT/patches/hugin-openmp-flags.diff
+patch -p0 < $ROOT/patches/hugin-openmp-standard-module.diff
 patch -p0 < $ROOT/patches/hugin-bundle-rpath-libs.diff
 patch -p0 < $ROOT/patches/hugin-bundle-toolbox.diff
 OMP=$HB/opt/libomp
 export HUGIN_RPATH_SEARCH="$S/lib $HB/lib $OMP/lib"  # where the bundle script resolves @rpath/ names
 ln -sfn $S mac/ExternalPrograms/repository
-OMPFLAGS="-Xpreprocessor -fopenmp"
-LDEXTRA="-L$HB/lib -llz4 -L$OMP/lib -lomp"
+LDEXTRA="-L$HB/lib -llz4"
 cmake -S . -B _b -G "Unix Makefiles" $CMAKE_COMMON -DCMAKE_INSTALL_PREFIX=$DIST \
   -DMAC_SELF_CONTAINED_BUNDLE=ON -DwxWidgets_CONFIG_EXECUTABLE=$HB/bin/wx-config-3.2 -DBUILD_HSI=OFF \
-  "-DOpenMP_C_FLAGS=$OMPFLAGS" "-DOpenMP_CXX_FLAGS=$OMPFLAGS" \
-  "-DCMAKE_C_FLAGS=-I$OMP/include" "-DCMAKE_CXX_FLAGS=-I$OMP/include" \
+  -DOpenMP_ROOT=$OMP \
   "-DCMAKE_EXE_LINKER_FLAGS=$LDEXTRA" "-DCMAKE_SHARED_LINKER_FLAGS=$LDEXTRA" > $BLD/hugin-configure.log
 if ! grep -q 'Compiler supports OpenMP' $BLD/hugin-configure.log; then
   print -u2 "OpenMP not found; see $BLD/hugin-configure.log"; exit 1

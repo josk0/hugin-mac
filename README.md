@@ -35,15 +35,15 @@ Copy `dist/Hugin` to `~/Applications/Hugin`, on this Mac or another one: `rsync 
 For a release with binaries:
 - Minimum macOS: build the release on macOS 15 (see above) and test the apps there. For anything older, or for a merge upstream, build all dependencies from source in upstream's `mac/ExternalPrograms` style.
 - Sign every binary and dylib with Developer ID and the hardened runtime; notarize and staple a DMG. `Hugin.app/Contents/Resources/HuginStitchProject.app` is a symlink out of the bundle, which `codesign --verify --strict` rejects; embed a copy or change the lookup (`check-bundle.py` then needs nested-app support).
-- Replace the `@rpath` folder search in `hugin-bundle-rpath-libs.diff` with per-image resolution; offer the patches upstream (diagnose FLANN's `-llz4` link line first; prefer `OpenMP::OpenMP_CXX` targets).
+- Replace the `@rpath` folder search in `hugin-bundle-rpath-libs.diff` with per-image resolution; offer the patches upstream. The `-llz4` problem is FLANN's, not Hugin's (see below): report it to FLANN or Homebrew.
 - Coordinate with the Hugin developers on the hugin-ptx list before release; publish the corresponding GPL sources and `BUILD-INFO.txt` with each release.
 
 ## Fixes the build applies
 
 - libpano13: MacPorts endian-detection patch (`patches/`).
 - enblend-enfuse 4.2: its `VERSION` file shadows `<version>` on case-insensitive APFS, so it is renamed. Built without OpenEXR (4.2 expects OpenEXR 2) and without man pages.
-- Hugin: the hard-coded 10.9 deployment target is removed; `-llz4` is linked explicitly, because FLANN's link line passes it as a bad relative path.
-- Hugin, upstream candidates: split multi-word OpenMP flags so Apple clang + libomp works (`hugin-openmp-flags.diff`); resolve `@rpath` references when copying dylibs into the bundle, failing on unresolved, ambiguous or same-name libraries (`hugin-bundle-rpath-libs.diff`); package the new `hugin_toolbox.app` like the other apps (`hugin-bundle-toolbox.diff`).
+- Hugin: the hard-coded 10.9 deployment target is removed; `-llz4` is linked explicitly, because the `Libs` line in FLANN 1.9.2's `flann.pc` is malformed (`-L<lz4>/lib;-llz4`), so pkg-config reports `-llz4` as part of a folder name and the library is lost.
+- Hugin, upstream candidates: find OpenMP with CMake's own module on macOS too, in place of `FindOpenMPMac`, and use its imported targets there, so Apple clang works with a separate libomp given by `-DOpenMP_ROOT` (`hugin-openmp-standard-module.diff`); resolve `@rpath` references when copying dylibs into the bundle, failing on unresolved, ambiguous or same-name libraries (`hugin-bundle-rpath-libs.diff`); package the new `hugin_toolbox.app` like the other apps (`hugin-bundle-toolbox.diff`).
 - Hugin's bundle mode builds with "Unix Makefiles"; Ninja misses a dependency on the generated translations.
 
 ## Licence
