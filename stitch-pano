@@ -73,6 +73,7 @@ for f in $IMGS; do [[ -r $f ]] || die 2 "cannot read $f"; done
 
 EXIFTOOL_DIR=$HUGIN/PTBatcherGUI.app/Contents/Resources/ExifTool
 export PATH=$HUGIN/tools_mac:$EXIFTOOL_DIR:/usr/bin:/bin   # nothing from Homebrew
+export LC_ALL=C   # the script parses checkpto's English output
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/stitch-pano.XXXXXX") || die 5 "mktemp failed"
 LOG=$WORK/stitch.log
 cd $WORK || die 5 "cannot enter $WORK"
