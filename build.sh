@@ -20,6 +20,10 @@ PANO=2.9.23; VIGRA=1.12.4; ENBLEND=4.2; HUGIN=2026.0.0; EXIFTOOL=13.66
 
 $HB/bin/brew install cmake ninja pkgconf boost gsl wxwidgets@3.2 exiv2 openexr glew fftw flann \
   little-cms2 libtiff jpeg-turbo libpng sqlite lz4 libomp
+# FLANN before 1.9.2_5 had a broken Libs line in flann.pc ("lib;-llz4") and the link failed.
+if grep -q ';-llz4' $HB/opt/flann/lib/pkgconfig/flann.pc; then
+  print -u2 "flann.pc is broken: run 'brew update && brew upgrade flann'"; exit 1
+fi
 
 # --- Sources: download to a temporary name, verify the pinned SHA-256, then rename ---
 mkdir -p $SRC $BLD
@@ -104,8 +108,7 @@ mv $TMPX/Image-ExifTool-$EXIFTOOL $S/
 rmdir $TMPX
 
 # --- Hugin ---
-# Fixes: drop the hard-coded 10.9 deployment target; link lz4 explicitly (FLANN's
-# flann.pc is malformed and loses it). OpenMP: CMake's own module
+# Fixes: drop the hard-coded 10.9 deployment target. OpenMP: CMake's own module
 # finds Homebrew's libomp through OpenMP_ROOT. Bundle mode looks for its inputs in mac/ExternalPrograms/repository.
 # Bundle mode needs "Unix Makefiles": Ninja misses a dependency on the translations.
 rm -rf $DIST  # no stale result survives a failed build
@@ -120,11 +123,9 @@ patch -p0 < $ROOT/patches/hugin-bundle-toolbox.diff
 OMP=$HB/opt/libomp
 export HUGIN_RPATH_SEARCH="$S/lib $HB/lib $OMP/lib"  # where the bundle script resolves @rpath/ names
 ln -sfn $S mac/ExternalPrograms/repository
-LDEXTRA="-L$HB/lib -llz4"
 cmake -S . -B _b -G "Unix Makefiles" $CMAKE_COMMON -DCMAKE_INSTALL_PREFIX=$DIST \
   -DMAC_SELF_CONTAINED_BUNDLE=ON -DwxWidgets_CONFIG_EXECUTABLE=$HB/bin/wx-config-3.2 -DBUILD_HSI=OFF \
-  -DOpenMP_ROOT=$OMP \
-  "-DCMAKE_EXE_LINKER_FLAGS=$LDEXTRA" "-DCMAKE_SHARED_LINKER_FLAGS=$LDEXTRA" > $BLD/hugin-configure.log
+  -DOpenMP_ROOT=$OMP > $BLD/hugin-configure.log
 if ! grep -q 'Compiler supports OpenMP' $BLD/hugin-configure.log; then
   print -u2 "OpenMP not found; see $BLD/hugin-configure.log"; exit 1
 fi
