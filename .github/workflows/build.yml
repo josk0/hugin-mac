@@ -40,6 +40,8 @@ jobs:
       MACOSX_DEPLOYMENT_TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v7
+      - name: Update Homebrew  # the runner image's formula list can be days old
+        run: brew update
       - name: Build
         run: ./build.sh
       - name: Check the bundle
