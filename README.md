@@ -36,7 +36,7 @@ For a release with binaries:
 - Minimum macOS: build the release on macOS 15 (see above) and test the apps there. For anything older, or for a merge upstream, build all dependencies from source in upstream's `mac/ExternalPrograms` style.
 - Sign every binary and dylib with Developer ID and the hardened runtime; notarize and staple a DMG. `Hugin.app/Contents/Resources/HuginStitchProject.app` is a symlink out of the bundle, which `codesign --verify --strict` rejects; embed a copy or change the lookup (`check-bundle.py` then needs nested-app support).
 - Replace the `@rpath` folder search in `hugin-bundle-rpath-libs.diff` with per-image resolution, then offer it upstream like the other two patches. The `-llz4` workaround can go when Homebrew's FLANN is fixed ([homebrew-core#330425](https://github.com/Homebrew/homebrew-core/pull/330425)).
-- Coordinate with the Hugin developers on the hugin-ptx list before release; publish the corresponding GPL sources and `BUILD-INFO.txt` with each release.
+- Coordinate with the Hugin developers on the hugin-ptx list before release; list each release's sources in `SOURCES.md` and attach `BUILD-INFO.txt`.
 
 ## Fixes the build applies
 
@@ -48,4 +48,4 @@ For a release with binaries:
 
 ## Licence
 
-GPL-2.0-or-later, like Hugin (`LICENSE`). Copyright (C) 2026 Johannes Himmelreich. `patches/libpano13-endian-detection.diff` is MacPorts' patch, unchanged, under MacPorts' BSD 3-clause licence (its header gives the source). The built bundle contains Hugin, libpano13, vigra, enblend-enfuse, ExifTool and Homebrew libraries under their own licences.
+GPL-2.0-or-later, like Hugin (`LICENSE`). Copyright (C) 2026 Johannes Himmelreich. `patches/libpano13-endian-detection.diff` is MacPorts' patch, unchanged, under MacPorts' BSD 3-clause licence (its header gives the source). The built bundle contains Hugin, libpano13, vigra, enblend-enfuse, ExifTool and Homebrew libraries under their own licences; `SOURCES.md` says where to get their source code.
