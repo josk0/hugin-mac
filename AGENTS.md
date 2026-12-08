@@ -21,3 +21,9 @@
 - New source files start with the copyright line and `SPDX-License-Identifier: GPL-2.0-or-later`.
 - Keep tracked files free of personal setup: no host names, user paths or notes about one person's machines. Those go in a gitignored `CLAUDE.md`.
 - Commit messages: `Area: short description` (areas so far: Build, Stitch, Docs, Git, CI).
+
+## Releases
+
+- Assets: a DMG, the same build as a `.tar.xz`, a `.sha256` for each, and `BUILD-INFO.txt`. No source archives.
+- The DMG holds only the `Hugin` folder and a link to `/Applications`. No source code, licence files or link lists in it. Build it from the release tarball, so both hold the same build: `hdiutil create -volname "<name>" -srcfolder <folder with Hugin and the link> -format UDZO <file>.dmg`. Before uploading, mount it, copy `Hugin` out and run `check-bundle.py` and `test/stitch-test.sh` on the copy.
+- Sources: add a section for the release to `SOURCES.md` (build commit, each component with version, licence and upstream source link; check every link). The release notes link `SOURCES.md` once and carry no licence text.
