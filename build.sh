@@ -120,6 +120,7 @@ fi
 patch -p0 < $ROOT/patches/hugin-openmp-standard-module.diff
 patch -p0 < $ROOT/patches/hugin-bundle-rpath-libs.diff
 patch -p0 < $ROOT/patches/hugin-bundle-toolbox.diff
+patch -p0 < $ROOT/patches/hugin-stitchproject-sibling.diff
 OMP=$HB/opt/libomp
 export HUGIN_RPATH_SEARCH="$S/lib $HB/lib $OMP/lib"  # where the bundle script resolves @rpath/ names
 ln -sfn $S mac/ExternalPrograms/repository
@@ -143,8 +144,8 @@ find $DIST/Hugin -type f -print0 | while IFS= read -r -d '' f; do
   fi
 done
 for app in $DIST/Hugin/*.app; do codesign --force --sign - "$app"; done
-# Not --strict: upstream links Hugin.app/Contents/Resources/HuginStitchProject.app to its sibling.
-for app in $DIST/Hugin/*.app; do codesign --verify "$app"; done
+# --strict also rejects symlinks that leave an app, which Developer ID signing does not accept.
+for app in $DIST/Hugin/*.app; do codesign --verify --deep --strict "$app"; done
 
 # Build manifest: what this bundle was built from.
 {

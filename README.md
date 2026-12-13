@@ -12,7 +12,8 @@ Copy `dist/Hugin` to `~/Applications/Hugin`, on this Mac or another one: `rsync 
 
 ## Using the bundle
 
-- The five apps must stay together in one folder: `Hugin.app` finds `HuginStitchProject.app` through a symlink to its sibling.
+- The five apps must stay together in one folder: `Hugin.app` looks for `HuginStitchProject.app` next to itself.
+- Stitching with ⌘ held down (HuginStitchProject in place of the batch processor) hangs in the 2026.0.0 bundle: `HuginStitchProject.app` lacks its window icon, and the error dialog freezes the app.
 - The first GUI stitch of images in `~/Documents` (or other protected folders) waits on a macOS privacy prompt ("PTBatcherGUI would like to access files in your Documents folder"); stitching sits at 0% CPU until it is answered.
 - GPU remapping (`nona -g`, or "Use GPU for remapping" in the preferences) gives the same result as the CPU for 8-bit and 16-bit RGB images, tested up to 12000 x 8000 on an M4 Pro with macOS 26. With greyscale input it stops with "Unsupported framebuffer format"; leave the option off for those ([bug 2191159](https://bugs.launchpad.net/hugin/+bug/2191159)).
 - Command-line stitching: call the tools through `tools_mac/`. `hugin_executor` there finds `exiftool` only on `PATH` (add `PTBatcherGUI.app/Contents/Resources/ExifTool`), and it looks for its metadata arg file in the wrong folder, so the output gets no EXIF data. The GUI stitcher (PTBatcherGUI, also `PTBatcherGUI -b -o project.pto prefix`) has neither problem. Called directly from `Hugin.app/Contents/MacOS`, `hugin_executor` cannot find `nona` and hangs.
@@ -34,7 +35,7 @@ Copy `dist/Hugin` to `~/Applications/Hugin`, on this Mac or another one: `rsync 
 
 For a release with binaries:
 - Minimum macOS: build the release on macOS 15 (see above) and test the apps there. For anything older, or for a merge upstream, build all dependencies from source in upstream's `mac/ExternalPrograms` style.
-- Sign every binary and dylib with Developer ID and the hardened runtime; notarize and staple a DMG. `Hugin.app/Contents/Resources/HuginStitchProject.app` is a symlink out of the bundle, which `codesign --verify --strict` rejects. Planned fix: a patch that makes Hugin look for `HuginStitchProject.app` next to `Hugin.app` and drops the link from the build.
+- Sign every binary and dylib with Developer ID and the hardened runtime; notarize and staple a DMG.
 - Replace the `@rpath` folder search in `hugin-bundle-rpath-libs.diff` with per-image resolution, then offer it upstream as a patch on the hugin-ptx list.
 - List each release's sources in `SOURCES.md` and attach `BUILD-INFO.txt`.
 
@@ -44,7 +45,7 @@ For a release with binaries:
 - enblend-enfuse 4.2: its `VERSION` file shadows `<version>` on case-insensitive APFS, so it is renamed. Built without OpenEXR (4.2 expects OpenEXR 2) and without man pages.
 - Hugin: the hard-coded 10.9 deployment target is removed.
 - Hugin, taken from upstream after 2026.0.0 (drop them once a release contains them): find OpenMP with CMake's own module and its imported target on every platform, so Apple clang works with a separate libomp given by `-DOpenMP_ROOT` (`hugin-openmp-standard-module.diff`, changeset a3f0ff3be8f6); package the new `hugin_toolbox.app` like the other apps (`hugin-bundle-toolbox.diff`, changeset d6686d3ef0eb).
-- Hugin, not yet upstream: resolve `@rpath` references when copying dylibs into the bundle, failing on unresolved, ambiguous or same-name libraries (`hugin-bundle-rpath-libs.diff`).
+- Hugin, not yet upstream: find `HuginStitchProject.app` next to `Hugin.app` instead of through a symlink out of the bundle, which Developer ID signing rejects (`hugin-stitchproject-sibling.diff`); resolve `@rpath` references when copying dylibs into the bundle, failing on unresolved, ambiguous or same-name libraries (`hugin-bundle-rpath-libs.diff`).
 - Hugin's bundle mode builds with "Unix Makefiles"; Ninja misses a dependency on the generated translations.
 
 ## Licence

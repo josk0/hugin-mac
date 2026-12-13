@@ -1,0 +1,144 @@
+--- src/hugin1/base_wx/platform.cpp
++++ src/hugin1/base_wx/platform.cpp
+@@ -270,67 +270,46 @@
+ 
+ #if defined MAC_SELF_CONTAINED_BUNDLE
+ 
+-wxString MacGetPathToBundledAppMainExecutableFile(CFStringRef appname)
++wxString MacGetPathToSiblingAppMainExecutableFile(CFStringRef appname)
+ {
++    // the app bundle appname in the folder that holds the main bundle
+     wxString theResult = wxEmptyString;
+ 
+     CFBundleRef mainbundle = CFBundleGetMainBundle();
+     if(mainbundle == NULL)
+     {
+         DEBUG_INFO("Mac: Not bundled");
++        return theResult;
+     }
+-    else
++    CFURLRef bundleURL = CFBundleCopyBundleURL(mainbundle);
++    if(bundleURL == NULL)
++    {
++        DEBUG_INFO("Mac: Cannot locate the main bundle.");
++        return theResult;
++    }
++    CFURLRef folderURL = CFURLCreateCopyDeletingLastPathComponent(NULL, bundleURL);
++    CFRelease(bundleURL);
++    if(folderURL == NULL)
+     {
+-        CFURLRef XRCurl = CFBundleCopyResourceURL(mainbundle, appname, NULL, NULL);
+-        if(XRCurl == NULL)
+-        {
+-            DEBUG_INFO("Mac: Cannot locate the bundle in bundle.");
+-        }
+-        else
+-        {
+-            CFBundleRef bundledBundle = CFBundleCreate(NULL, XRCurl);
+-            CFRelease( XRCurl );
+-            
+-            if(bundledBundle == NULL)
+-            {
+-                DEBUG_INFO("Mac: Not bundled");
+-            }
+-            else
+-            {
+-                CFURLRef PTOurl = CFBundleCopyExecutableURL(bundledBundle);
+-                CFRelease( bundledBundle );
+-                
+-                if(PTOurl == NULL)
+-                {
+-                    DEBUG_INFO("Mac: Cannot locate the executable in the bundle.");
+-                }
+-                else
+-                {
+-                    CFURLRef PTOAbsURL = CFURLCopyAbsoluteURL( PTOurl );
+-                    CFRelease( PTOurl );
+-                    if(PTOAbsURL == NULL)
+-                    {
+-                        DEBUG_INFO("Mac: Cannot convert the file path to absolute");
+-                    }
+-                    else
+-                    {
+-                        CFStringRef pathInCFString = CFURLCopyFileSystemPath(PTOAbsURL, kCFURLPOSIXPathStyle);
+-                        CFRelease( PTOAbsURL );
+-                        if(pathInCFString == NULL)
+-                        {
+-                            DEBUG_INFO("Mac: Failed to get URL in CFString");
+-                        }
+-                        else
+-                        {
+-                            CFRetain( pathInCFString );
+-                            theResult =  wxCFStringRef(pathInCFString).AsString();
+-                            DEBUG_INFO("Mac: the executable's full path in the application bundle: " << theResult.mb_str(wxConvLocal));
+-                        }
+-                    }
+-                }
+-            }
+-        }
++        DEBUG_INFO("Mac: Cannot locate the folder of the main bundle.");
++        return theResult;
++    }
++    CFURLRef appURL = CFURLCreateCopyAppendingPathComponent(NULL, folderURL, appname, TRUE);
++    CFRelease(folderURL);
++    if(appURL == NULL)
++    {
++        DEBUG_INFO("Mac: Cannot create the path to the sibling bundle.");
++        return theResult;
+     }
++    CFStringRef appPath = CFURLCopyFileSystemPath(appURL, kCFURLPOSIXPathStyle);
++    CFRelease(appURL);
++    if(appPath == NULL)
++    {
++        DEBUG_INFO("Mac: Failed to get URL in CFString");
++        return theResult;
++    }
++    theResult = MacGetPathToMainExecutableFileOfBundle(appPath);
++    CFRelease(appPath);
+     return theResult;
+ }
+ 
+--- src/hugin1/base_wx/platform.h
++++ src/hugin1/base_wx/platform.h
+@@ -65,7 +65,7 @@
+ wxString MacGetPathToBundledResourceFile(CFStringRef filename);
+ wxString MacGetPathToBundledFrameworksDirectory();
+ wxString MacGetPathToBundledExecutableFile(CFStringRef filename);
+-wxString MacGetPathToBundledAppMainExecutableFile(CFStringRef appname);
++wxString MacGetPathToSiblingAppMainExecutableFile(CFStringRef appname);
+ wxString MacGetPathToUserDomainTempDir();
+ wxString MacGetPathToUserAppSupportAutoPanoFolder();
+ 
+--- src/hugin1/hugin/CMakeLists.txt
++++ src/hugin1/hugin/CMakeLists.txt
+@@ -180,13 +180,6 @@
+             MACOSX_BUNDLE_INFO_PLIST ${INFO_PLIST})
+     endif(INFO_PLIST)
+ 
+-    ADD_CUSTOM_COMMAND(
+-        TARGET ${PROGNAME}
+-        POST_BUILD
+-        COMMAND ln -sf "../../../HuginStitchProject.app/" "."
+-        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${PROGNAME}.app/Contents/Resources/"
+-    )
+-
+     ADD_DEPENDENCIES(${PROGNAME} align_image_stack autooptimiser checkpto cpclean linefind geocpset pano_modify icpfind cpfind celeste_standalone
+       fulla tca_correct vig_optimize hugin_lensdb hugin_executor pano_trafo pto_gen pto_lensstack pto_mask pto_merge
+       pto_move pto_template pto_var deghosting_mask hugin_stacker
+--- src/hugin1/hugin/PanoPanel.cpp
++++ src/hugin1/hugin/PanoPanel.cpp
+@@ -1109,11 +1109,11 @@
+ //    MainFrame::Get()->OnSaveProject(dummy);
+ 
+ #if defined __WXMAC__ && defined MAC_SELF_CONTAINED_BUNDLE
+-    // HuginStitchProject inside main bundle
+-    wxString hugin_stitch_project = MacGetPathToBundledAppMainExecutableFile(CFSTR("HuginStitchProject.app"));
++    // HuginStitchProject.app next to Hugin.app
++    wxString hugin_stitch_project = MacGetPathToSiblingAppMainExecutableFile(CFSTR("HuginStitchProject.app"));
+     if(hugin_stitch_project == wxEmptyString)
+     {
+-        DEBUG_ERROR("hugin_stitch_project could not be found in the bundle.");
++        DEBUG_ERROR("HuginStitchProject.app could not be found next to Hugin.app.");
+         return;
+     }
+     hugin_stitch_project = hugin_utils::wxQuoteFilename(hugin_stitch_project);
