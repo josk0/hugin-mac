@@ -119,6 +119,7 @@ patch -p0 < $ROOT/patches/hugin-stitchproject-sibling.diff
 patch -p0 < $ROOT/patches/hugin-ptbatchergui-sibling.diff
 patch -p0 < $ROOT/patches/hugin-stitchproject-no-icon.diff
 patch -p0 < $ROOT/patches/hugin-deployment-target-default.diff
+patch -p0 < $ROOT/patches/hugin-bundle-icons.diff
 OMP=$HB/opt/libomp
 export HUGIN_RPATH_SEARCH="$S/lib $HB/lib $OMP/lib"  # where the bundle script resolves @rpath/ names
 ln -sfn $S mac/ExternalPrograms/repository

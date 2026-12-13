@@ -1,0 +1,91 @@
+--- src/hugin1/calibrate_lens/CMakeLists.txt
++++ src/hugin1/calibrate_lens/CMakeLists.txt
+@@ -7,7 +7,7 @@
+ ELSEIF(APPLE)
+ 
+   set( PROGNAME calibrate_lens_gui )
+-  #set( MACOSX_BUNDLE_ICON_FILE ../hugin/Hugin.icns )
++  set( MACOSX_BUNDLE_ICON_FILE Hugin.icns )
+ 
+   set( INFO_PLIST ${CMAKE_MODULE_PATH}/HuginBundleInfo.plist.in)
+ 
+@@ -66,8 +66,13 @@
+     ENDFOREACH(_file)
+     
+ 
++    # Icons
++    set( ICON_FILES "../hugin/${MACOSX_BUNDLE_ICON_FILE}" )
++    SET_SOURCE_FILES_PROPERTIES( ${ICON_FILES} PROPERTIES
++         MACOSX_PACKAGE_LOCATION "Resources" )
++
+     ADD_EXECUTABLE( ${PROGNAME} MACOSX_BUNDLE ${CALLENSGUI_SOURCE} ${CALLENSGUI_HEADER}
+-          ${TRANSLATION_FILES} ${XRC_FILES} )
++          ${ICON_FILES} ${TRANSLATION_FILES} ${XRC_FILES} )
+     if(INFO_PLIST)
+       set_target_properties(${PROGNAME} PROPERTIES
+             MACOSX_BUNDLE_INFO_PLIST ${INFO_PLIST})
+--- src/hugin1/ptbatcher/CMakeLists.txt
++++ src/hugin1/ptbatcher/CMakeLists.txt
+@@ -14,7 +14,7 @@
+   ENDIF(MINGW)
+ ELSEIF(APPLE)
+   set( PROGNAME PTBatcherGUI )
+-  set( MACOSX_BUNDLE_ICON_FILE ../hugin/PTBatcherGui.icns )
++  set( MACOSX_BUNDLE_ICON_FILE PTBatcherGui.icns )
+ 
+   set( INFO_PLIST ${CMAKE_MODULE_PATH}/HuginBundleInfoPTO.plist.in)
+   set( MACOSX_BUNDLE_TYPE_ROLE Viewer )
+@@ -135,7 +135,7 @@
+ 
+   else (MAC_SELF_CONTAINED_BUNDLE)
+ 
+-    set( ICON_FILES ${MACOSX_BUNDLE_ICON_FILE} ${MACOSX_BUNDLE_TYPE_ICON_FILE} )
++    set( ICON_FILES "../hugin/${MACOSX_BUNDLE_ICON_FILE}" )
+     ADD_EXECUTABLE( ${PROGNAME} MACOSX_BUNDLE ${PTBATCHERGUI_SOURCE} ${PTBATCHERGUI_HEADER} ${ICON_FILES} ${OTHER})
+ 
+   ENDIF(MAC_SELF_CONTAINED_BUNDLE)
+--- src/hugin1/stitch_project/CMakeLists.txt
++++ src/hugin1/stitch_project/CMakeLists.txt
+@@ -4,7 +4,7 @@
+   add_executable(${PROGNAME} WIN32 hugin_stitch_project.cpp hugin_stitch_project_rc.rc ${WINDOWS_DPI_MANIFEST})
+ ELSEIF(APPLE)
+   set( PROGNAME HuginStitchProject )
+-  set( MACOSX_BUNDLE_ICON_FILE ../hugin/Hugin.icns )
++  set( MACOSX_BUNDLE_ICON_FILE Hugin.icns )
+ 
+   set( INFO_PLIST ${CMAKE_MODULE_PATH}/HuginBundleInfo.plist.in)
+   # disabled because stitch_project can't handle MacOpenFiles correctly
+@@ -82,7 +82,7 @@
+ 
+   ELSE (MAC_SELF_CONTAINED_BUNDLE)
+ 
+-    set( ICON_FILES ${MACOSX_BUNDLE_ICON_FILE} ${MACOSX_BUNDLE_TYPE_ICON_FILE} )
++    set( ICON_FILES "../hugin/${MACOSX_BUNDLE_ICON_FILE}" )
+     ADD_EXECUTABLE( ${PROGNAME} MACOSX_BUNDLE hugin_stitch_project.cpp 
+                     ${ICON_FILES})
+ 
+--- src/hugin1/toolbox/CMakeLists.txt
++++ src/hugin1/toolbox/CMakeLists.txt
+@@ -7,6 +7,7 @@
+ ELSEIF(APPLE)
+ 
+   set( PROGNAME hugin_toolbox )
++  set( MACOSX_BUNDLE_ICON_FILE Hugin.icns )
+ 
+   set( INFO_PLIST ${CMAKE_MODULE_PATH}/HuginBundleInfo.plist.in)
+ 
+@@ -63,8 +64,13 @@
+               MACOSX_PACKAGE_LOCATION "Resources/${_file_dir}")
+     ENDFOREACH(_file)
+ 
++    # Icons
++    set( ICON_FILES "../hugin/${MACOSX_BUNDLE_ICON_FILE}" )
++    SET_SOURCE_FILES_PROPERTIES( ${ICON_FILES} PROPERTIES
++         MACOSX_PACKAGE_LOCATION "Resources" )
++
+     ADD_EXECUTABLE( ${PROGNAME} MACOSX_BUNDLE ${TOOLBOX_SOURCE} ${TOOLBOX_HEADER}
+-          ${TRANSLATION_FILES} ${XRC_FILES} )
++          ${ICON_FILES} ${TRANSLATION_FILES} ${XRC_FILES} )
+     if(INFO_PLIST)
+       set_target_properties(${PROGNAME} PROPERTIES
+             MACOSX_BUNDLE_INFO_PLIST ${INFO_PLIST})
