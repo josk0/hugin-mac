@@ -35,15 +35,16 @@ Copy `dist/Hugin` to `~/Applications/Hugin`, on this Mac or another one: `rsync 
 For a release with binaries:
 - Minimum macOS: build the release on macOS 15 (see above) and test the apps there. For anything older, or for a merge upstream, build all dependencies from source in upstream's `mac/ExternalPrograms` style.
 - Sign every binary and dylib with Developer ID and the hardened runtime; notarize and staple a DMG. `Hugin.app/Contents/Resources/HuginStitchProject.app` is a symlink out of the bundle, which `codesign --verify --strict` rejects. Planned fix: a patch that makes Hugin look for `HuginStitchProject.app` next to `Hugin.app` and drops the link from the build.
-- Replace the `@rpath` folder search in `hugin-bundle-rpath-libs.diff` with per-image resolution, then offer it upstream like the other two patches.
-- Coordinate with the Hugin developers on the hugin-ptx list before release; list each release's sources in `SOURCES.md` and attach `BUILD-INFO.txt`.
+- Replace the `@rpath` folder search in `hugin-bundle-rpath-libs.diff` with per-image resolution, then offer it upstream as a patch on the hugin-ptx list.
+- List each release's sources in `SOURCES.md` and attach `BUILD-INFO.txt`.
 
 ## Fixes the build applies
 
 - libpano13: MacPorts endian-detection patch (`patches/`).
 - enblend-enfuse 4.2: its `VERSION` file shadows `<version>` on case-insensitive APFS, so it is renamed. Built without OpenEXR (4.2 expects OpenEXR 2) and without man pages.
 - Hugin: the hard-coded 10.9 deployment target is removed.
-- Hugin, upstream candidates: find OpenMP with CMake's own module on macOS too, in place of `FindOpenMPMac`, and use its imported targets there, so Apple clang works with a separate libomp given by `-DOpenMP_ROOT` (`hugin-openmp-standard-module.diff`); resolve `@rpath` references when copying dylibs into the bundle, failing on unresolved, ambiguous or same-name libraries (`hugin-bundle-rpath-libs.diff`); package the new `hugin_toolbox.app` like the other apps (`hugin-bundle-toolbox.diff`).
+- Hugin, taken from upstream after 2026.0.0 (drop them once a release contains them): find OpenMP with CMake's own module and its imported target on every platform, so Apple clang works with a separate libomp given by `-DOpenMP_ROOT` (`hugin-openmp-standard-module.diff`, changeset a3f0ff3be8f6); package the new `hugin_toolbox.app` like the other apps (`hugin-bundle-toolbox.diff`, changeset d6686d3ef0eb).
+- Hugin, not yet upstream: resolve `@rpath` references when copying dylibs into the bundle, failing on unresolved, ambiguous or same-name libraries (`hugin-bundle-rpath-libs.diff`).
 - Hugin's bundle mode builds with "Unix Makefiles"; Ninja misses a dependency on the generated translations.
 
 ## Licence
