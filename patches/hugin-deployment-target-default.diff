@@ -1,0 +1,14 @@
+--- CMakeLists.txt
++++ CMakeLists.txt
+@@ -19,7 +19,10 @@
+ endif()
+ 
+ if(APPLE)
+-  set(CMAKE_OSX_DEPLOYMENT_TARGET "10.9")
++  # only a default: -DCMAKE_OSX_DEPLOYMENT_TARGET or MACOSX_DEPLOYMENT_TARGET in the environment wins
++  if(NOT CMAKE_OSX_DEPLOYMENT_TARGET AND NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET})
++    set(CMAKE_OSX_DEPLOYMENT_TARGET "10.9" CACHE STRING "Minimum macOS version to target")
++  endif()
+   if (MAC_SELF_CONTAINED_BUNDLE)
+       set(CMAKE_LIBRARY_PATH ${CMAKE_SOURCE_DIR}/mac/ExternalPrograms/repository/lib)
+       set(CMAKE_INCLUDE_PATH ${CMAKE_SOURCE_DIR}/mac/ExternalPrograms/repository/include ${CMAKE_SOURCE_DIR}/mac/ExternalPrograms/repository/bin)

@@ -1,0 +1,166 @@
+--- src/hugin1/base_wx/platform.cpp
++++ src/hugin1/base_wx/platform.cpp
+@@ -201,7 +201,7 @@
+     wxString theResult = wxEmptyString;
+ 	
+ 	FSRef appRef;
+-	CFURLRef bundleURL;
++	CFURLRef bundleURL = NULL;
+ 	FSRef actuallyLaunched;
+ 	OSStatus err;
+ 	FSRef documentArray[1]; // Don't really need an array if we only have 1 item
+@@ -209,7 +209,7 @@
+ 	//Boolean  isDir;
+ 	
+ 	err = LSFindApplicationForInfo(kLSUnknownCreator,
+-								   CFSTR("net.sourceforge.hugin.PTBatcherGUI"),
++								   BundleIdentifier,
+ 								   NULL,
+ 								   &appRef,
+ 								   &bundleURL);
+@@ -313,6 +313,17 @@
+     return theResult;
+ }
+ 
++wxString MacGetPathToPTBatcherGUI()
++{
++    // PTBatcherGUI.app next to the main bundle, else the copy Launch Services knows
++    wxString theResult = MacGetPathToSiblingAppMainExecutableFile(CFSTR("PTBatcherGUI.app"));
++    if(theResult.IsEmpty())
++    {
++        theResult = MacGetPathToMainExecutableFileOfRegisteredBundle(CFSTR("net.sourceforge.hugin.PTBatcherGUI"));
++    }
++    return theResult;
++}
++
+ wxString MacGetPathToBundledResourceFile(CFStringRef filename)
+ {
+     wxString theResult = wxEmptyString;
+--- src/hugin1/base_wx/platform.h
++++ src/hugin1/base_wx/platform.h
+@@ -66,6 +66,7 @@
+ wxString MacGetPathToBundledFrameworksDirectory();
+ wxString MacGetPathToBundledExecutableFile(CFStringRef filename);
+ wxString MacGetPathToSiblingAppMainExecutableFile(CFStringRef appname);
++wxString MacGetPathToPTBatcherGUI();
+ wxString MacGetPathToUserDomainTempDir();
+ wxString MacGetPathToUserAppSupportAutoPanoFolder();
+ 
+--- src/hugin1/hugin/MainFrame.cpp
++++ src/hugin1/hugin/MainFrame.cpp
+@@ -1728,29 +1728,14 @@
+ void MainFrame::OnOpenPTBatcher(wxCommandEvent & e)
+ {
+ #if defined __WXMAC__ && defined MAC_SELF_CONTAINED_BUNDLE
+-	// Original patch for OSX by Charlie Reiman dd. 18 June 2011
+-	// Slightly modified by HvdW. Errors in here are mine, not Charlie's. 
+-	FSRef appRef;
+-	FSRef actuallyLaunched;
+-	OSStatus err;
+-	FSRef documentArray[1]; // Don't really need an array if we only have 1 item
+-	LSLaunchFSRefSpec launchSpec;
+-	Boolean  isDir;
+-	
+-	err = LSFindApplicationForInfo(kLSUnknownCreator,
+-								   CFSTR("net.sourceforge.hugin.PTBatcherGUI"),
+-								   NULL,
+-								   &appRef,
+-								   NULL);
+-	if (err != noErr) {
+-		// error, can't find PTBatcherGUI
+-        hugin_utils::HuginMessageBox(wxString::Format(_("External program %s not found in the bundle, reverting to system path"), "open"), _("Hugin"), wxOK | wxICON_ERROR, wxGetActiveWindow());
+-		// Possibly a silly attempt otherwise the previous would have worked as well, but just try it.
+-		wxExecute(_T("open -b net.sourceforge.hugin.PTBatcherGUI"));
+-	}
+-	else {
+-		wxExecute(_T("open -b net.sourceforge.hugin.PTBatcherGUI"));
+-	}	
++    const wxString cmd = MacGetPathToPTBatcherGUI();
++    if (cmd.IsEmpty())
++    {
++        hugin_utils::HuginMessageBox(wxString::Format(_("External program %s not found in the bundle, reverting to system path"), "PTBatcherGUI"), _("Hugin"), wxOK | wxICON_ERROR, wxGetActiveWindow());
++        wxExecute("open -b net.sourceforge.hugin.PTBatcherGUI");
++        return;
++    };
++    wxExecute(hugin_utils::wxQuoteFilename(cmd));
+ #else
+     const wxFileName exePath(wxStandardPaths::Get().GetExecutablePath());
+ 	wxExecute(exePath.GetPath(wxPATH_GET_VOLUME | wxPATH_GET_SEPARATOR) + _T("PTBatcherGUI"));
+@@ -2466,61 +2451,13 @@
+     if(wxFileName::FileExists(projectFile))
+     {
+ #if defined __WXMAC__ && defined MAC_SELF_CONTAINED_BUNDLE
+-        // Original patch for OSX by Charlie Reiman dd. 18 June 2011
+-        // Slightly modified by HvdW. Errors in here are mine, not Charlie's. 
+-        FSRef appRef;
+-        FSRef actuallyLaunched;
+-        OSStatus err;
+-        FSRef documentArray[1]; // Don't really need an array if we only have 1 item
+-        LSLaunchFSRefSpec launchSpec;
+-        Boolean  isDir;
+-
+-        err = LSFindApplicationForInfo(kLSUnknownCreator,
+-                                       CFSTR("net.sourceforge.hugin.PTBatcherGUI"),
+-                                       NULL,
+-                                       &appRef,
+-                                       NULL);
+-        if (err != noErr)
+-        {
+-            // error, can't find PTBatcherGUI
+-            hugin_utils::HuginMessageBox(wxString::Format(_("External program %s not found in the bundle, reverting to system path"), "open"), _("Hugin"), wxOK | wxICON_ERROR, wxGetActiveWindow());
+-            // Possibly a silly attempt otherwise the previous would have worked as well, but just try it.
+-            wxExecute(_T("open -b net.sourceforge.hugin.PTBatcherGUI ")+hugin_utils::wxQuoteFilename(projectFile));
+-            return;
+-        }
+-
+-        wxCharBuffer projectFilebuffer=projectFile.ToUTF8();
+-        // Point to document
+-        err = FSPathMakeRef((unsigned char*) projectFilebuffer.data(), &documentArray[0], &isDir);
+-        if (err != noErr || isDir)
++        const wxString cmd = MacGetPathToPTBatcherGUI();
++        if (cmd.IsEmpty())
+         {
+-            // Something went wrong.
+-            hugin_utils::HuginMessageBox(wxString::Format(_("Project file not found"), "open"), _("Hugin"), wxOK | wxICON_ERROR, wxGetActiveWindow());
++            hugin_utils::HuginMessageBox(wxString::Format(_("External program %s not found in the bundle, reverting to system path"), "PTBatcherGUI"), _("Hugin"), wxOK | wxICON_ERROR, wxGetActiveWindow());
+             return;
+-        }
+-        launchSpec.appRef = &appRef;
+-        launchSpec.numDocs = sizeof(documentArray)/sizeof(documentArray[0]);
+-        launchSpec.itemRefs = documentArray;
+-        launchSpec.passThruParams = NULL;
+-        launchSpec.launchFlags = kLSLaunchDontAddToRecents + kLSLaunchDontSwitch;
+-        launchSpec.asyncRefCon = NULL;
+-
+-        err = LSOpenFromRefSpec(&launchSpec, &actuallyLaunched);
+-        if (err != noErr && err != kLSLaunchInProgressErr)
+-        {  
+-            // Should be ok if it's in progress... I think. 
+-            // Launch failed.
+-            hugin_utils::HuginMessageBox(wxString::Format(_("Can't launch PTBatcherGui"), "open"), _("Hugin"), wxOK | wxICON_ERROR, wxGetActiveWindow());
+-            return;
+-        }
+-
+-        // Should verify that actuallyLaunched and appRef are the same.
+-        if (FSCompareFSRefs(&appRef, &actuallyLaunched) != noErr)
+-        {
+-            // error, lauched the wrong thing.
+-            hugin_utils::HuginMessageBox(wxString::Format(_("Launched incorrect programme"), "open"), _("Hugin"), wxOK | wxICON_ERROR, wxGetActiveWindow());
+-            return;
+-        }
++        };
++        wxExecute(hugin_utils::wxQuoteFilename(cmd) + " -a " + hugin_utils::wxQuoteFilename(projectFile));
+ #else
+         const wxFileName exePath(wxStandardPaths::Get().GetExecutablePath());
+         wxExecute(exePath.GetPath(wxPATH_GET_VOLUME | wxPATH_GET_SEPARATOR) + "PTBatcherGUI -a "+hugin_utils::wxQuoteFilename(projectFile));
+--- src/hugin1/hugin/PanoPanel.cpp
++++ src/hugin1/hugin/PanoPanel.cpp
+@@ -1305,7 +1305,7 @@
+         };
+ 
+ #if defined __WXMAC__ && defined MAC_SELF_CONTAINED_BUNDLE
+-		wxString cmd = MacGetPathToMainExecutableFileOfRegisteredBundle(CFSTR("net.sourceforge.hugin.PTBatcherGUI"));
++		wxString cmd = MacGetPathToPTBatcherGUI();
+ 		if(cmd != wxEmptyString)
+ 		{ 
+ 			//Found PTBatcherGui inside the (registered) PTBatcherGui bundle. Call it directly.

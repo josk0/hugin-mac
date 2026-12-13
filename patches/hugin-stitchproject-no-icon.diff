@@ -1,0 +1,27 @@
+--- src/hugin1/stitch_project/hugin_stitch_project.cpp
++++ src/hugin1/stitch_project/hugin_stitch_project.cpp
+@@ -111,21 +111,10 @@
+     exePath.RemoveLastDir();
+     wxIconBundle myIcons(exePath.GetPath(wxPATH_GET_VOLUME | wxPATH_GET_SEPARATOR) + "share\\hugin\\xrc\\data\\hugin.ico", wxBITMAP_TYPE_ICO);
+     SetIcons(myIcons);
+-#else
++#elif !defined __WXMAC__
++    // macOS takes the icon from the app bundle; the bundle has no xrc/data/hugin.png
+     wxString xrcPrefix;
+-#if defined __WXMAC__ && defined MAC_SELF_CONTAINED_BUNDLE
+-    {
+-        wxString exec_path = MacGetPathToBundledResourceFile(CFSTR("xrc"));
+-        if (!exec_path.IsEmpty())
+-        {
+-            xrcPrefix = exec_path + "/";
+-        }
+-        else
+-        {
+-            hugin_utils::HuginMessageBox(_("xrc directory not found in bundle"), _("Hugin_stitch_project"), wxOK | wxICON_ERROR, wxGetActiveWindow());
+-        }
+-    }
+-#elif defined UNIX_SELF_CONTAINED_BUNDLE
++#if defined UNIX_SELF_CONTAINED_BUNDLE
+     // initialize paths
+     {
+         wxFileName exePath(wxStandardPaths::Get().GetExecutablePath());

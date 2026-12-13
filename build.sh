@@ -108,19 +108,17 @@ mv $TMPX/Image-ExifTool-$EXIFTOOL $S/
 rmdir $TMPX
 
 # --- Hugin ---
-# Fixes: drop the hard-coded 10.9 deployment target. OpenMP: CMake's own module
-# finds Homebrew's libomp through OpenMP_ROOT. Bundle mode looks for its inputs in mac/ExternalPrograms/repository.
+# OpenMP: CMake's own module finds Homebrew's libomp through OpenMP_ROOT. Bundle mode looks for its inputs in mac/ExternalPrograms/repository.
 # Bundle mode needs "Unix Makefiles": Ninja misses a dependency on the translations.
 rm -rf $DIST  # no stale result survives a failed build
 unpack hugin-$HUGIN.tar.bz2 hugin-$HUGIN
-sed -i '' 's|^  set(CMAKE_OSX_DEPLOYMENT_TARGET "10.9")|  # deployment target set on the command line|' CMakeLists.txt
-if grep -q 'CMAKE_OSX_DEPLOYMENT_TARGET "10.9"' CMakeLists.txt; then
-  print -u2 "deployment-target edit did not apply"; exit 1
-fi
 patch -p0 < $ROOT/patches/hugin-openmp-standard-module.diff
 patch -p0 < $ROOT/patches/hugin-bundle-rpath-libs.diff
 patch -p0 < $ROOT/patches/hugin-bundle-toolbox.diff
 patch -p0 < $ROOT/patches/hugin-stitchproject-sibling.diff
+patch -p0 < $ROOT/patches/hugin-ptbatchergui-sibling.diff
+patch -p0 < $ROOT/patches/hugin-stitchproject-no-icon.diff
+patch -p0 < $ROOT/patches/hugin-deployment-target-default.diff
 OMP=$HB/opt/libomp
 export HUGIN_RPATH_SEARCH="$S/lib $HB/lib $OMP/lib"  # where the bundle script resolves @rpath/ names
 ln -sfn $S mac/ExternalPrograms/repository

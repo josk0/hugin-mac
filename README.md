@@ -13,7 +13,6 @@ Copy `dist/Hugin` to `~/Applications/Hugin`, on this Mac or another one: `rsync 
 ## Using the bundle
 
 - The five apps must stay together in one folder: `Hugin.app` looks for `HuginStitchProject.app` next to itself.
-- Stitching with ⌘ held down (HuginStitchProject in place of the batch processor) hangs in the 2026.0.0 bundle: `HuginStitchProject.app` lacks its window icon, and the error dialog freezes the app.
 - The first GUI stitch of images in `~/Documents` (or other protected folders) waits on a macOS privacy prompt ("PTBatcherGUI would like to access files in your Documents folder"); stitching sits at 0% CPU until it is answered.
 - GPU remapping (`nona -g`, or "Use GPU for remapping" in the preferences) gives the same result as the CPU for 8-bit and 16-bit RGB images, tested up to 12000 x 8000 on an M4 Pro with macOS 26. With greyscale input it stops with "Unsupported framebuffer format"; leave the option off for those ([bug 2191159](https://bugs.launchpad.net/hugin/+bug/2191159)).
 - Command-line stitching: call the tools through `tools_mac/`. `hugin_executor` there finds `exiftool` only on `PATH` (add `PTBatcherGUI.app/Contents/Resources/ExifTool`), and it looks for its metadata arg file in the wrong folder, so the output gets no EXIF data. The GUI stitcher (PTBatcherGUI, also `PTBatcherGUI -b -o project.pto prefix`) has neither problem. Called directly from `Hugin.app/Contents/MacOS`, `hugin_executor` cannot find `nona` and hangs.
@@ -36,17 +35,34 @@ Copy `dist/Hugin` to `~/Applications/Hugin`, on this Mac or another one: `rsync 
 For a release with binaries:
 - Minimum macOS: build the release on macOS 15 (see above) and test the apps there. For anything older, or for a merge upstream, build all dependencies from source in upstream's `mac/ExternalPrograms` style.
 - Sign every binary and dylib with Developer ID and the hardened runtime; notarize and staple a DMG.
-- Replace the `@rpath` folder search in `hugin-bundle-rpath-libs.diff` with per-image resolution, then offer it upstream as a patch on the hugin-ptx list.
+- Offer the patches under "Hugin bugs found here" upstream as `hg diff` on the hugin-ptx list. Rework the `@rpath` patch first: replace its folder search with per-image resolution.
 - List each release's sources in `SOURCES.md` and attach `BUILD-INFO.txt`.
 
 ## Fixes the build applies
 
 - libpano13: MacPorts endian-detection patch (`patches/`).
 - enblend-enfuse 4.2: its `VERSION` file shadows `<version>` on case-insensitive APFS, so it is renamed. Built without OpenEXR (4.2 expects OpenEXR 2) and without man pages.
-- Hugin: the hard-coded 10.9 deployment target is removed.
-- Hugin, taken from upstream after 2026.0.0 (drop them once a release contains them): find OpenMP with CMake's own module and its imported target on every platform, so Apple clang works with a separate libomp given by `-DOpenMP_ROOT` (`hugin-openmp-standard-module.diff`, changeset a3f0ff3be8f6); package the new `hugin_toolbox.app` like the other apps (`hugin-bundle-toolbox.diff`, changeset d6686d3ef0eb).
-- Hugin, not yet upstream: find `HuginStitchProject.app` next to `Hugin.app` instead of through a symlink out of the bundle, which Developer ID signing rejects (`hugin-stitchproject-sibling.diff`); resolve `@rpath` references when copying dylibs into the bundle, failing on unresolved, ambiguous or same-name libraries (`hugin-bundle-rpath-libs.diff`).
 - Hugin's bundle mode builds with "Unix Makefiles"; Ninja misses a dependency on the generated translations.
+
+## Hugin bugs found here
+
+Patches in `patches/` apply to the 2026.0.0 release; `build.sh` applies all of them.
+
+Fixed upstream after 2026.0.0 (drop the patch once a release contains it):
+- OpenMP: Apple clang with a separate libomp was not found by `FindOpenMPMac`. Upstream now uses CMake's own FindOpenMP and its imported target on every platform (changeset a3f0ff3be8f6; `hugin-openmp-standard-module.diff`).
+- `hugin_toolbox.app` was not packaged like the other apps (changeset d6686d3ef0eb; `hugin-bundle-toolbox.diff`).
+
+Patched here, not yet offered upstream:
+- `Hugin.app/Contents/Resources/HuginStitchProject.app` is a symlink out of the bundle, which Developer ID signing rejects. Hugin now looks for the app next to `Hugin.app` (`hugin-stitchproject-sibling.diff`).
+- Stitching with ⌘ held down hangs: HuginStitchProject loads `xrc/data/hugin.png` for its window icon, which its bundle lacks, and the error dialog opens while the app waits for a helper program during startup, so it gets no input. The patch skips the icon on macOS, which takes it from the bundle (`hugin-stitchproject-no-icon.diff`). Any other log message at that point would still freeze the app.
+- Hugin finds PTBatcherGUI through Launch Services, which returns any registered copy, such as an older install, not the one next to `Hugin.app`. The lookup function also ignores its bundle-ID argument and reads an uninitialised URL when nothing is found. "Send to assistant queue" opened the project as a document, which PTBatcherGUI queues as a stitching job, not an assistant job. The patch looks next to `Hugin.app` first and starts PTBatcherGUI with the same arguments as on Linux (`hugin-ptbatchergui-sibling.diff`, on top of the previous patch).
+- The hard-coded 10.9 deployment target overrides `-DCMAKE_OSX_DEPLOYMENT_TARGET` and `MACOSX_DEPLOYMENT_TARGET`; the patch keeps 10.9 only as the default (`hugin-deployment-target-default.diff`).
+- `PackageMacAppBundleLibs.sh` does not resolve `@rpath` references, which Homebrew's libraries use (`hugin-bundle-rpath-libs.diff`; not ready for upstream, see Open work).
+
+Not patched:
+- PTBatcherGUI has a blank icon: `src/hugin1/ptbatcher/CMakeLists.txt` sets the icon file to `../hugin/PTBatcherGui.icns`, which goes into `Info.plist` as it is, while the file is `Resources/PTBatcherGui.icns`.
+- GPU remapping fails on greyscale input ([bug 2191159](https://bugs.launchpad.net/hugin/+bug/2191159)).
+- `hugin_executor` from the command line: see "Using the bundle".
 
 ## Licence
 
