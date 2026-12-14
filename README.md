@@ -33,7 +33,7 @@ Copy `dist/Hugin` to `~/Applications/Hugin`, on this Mac or another one: `rsync 
 - Read crop factors from a user config file as well as the built-in camera table. darktable cannot pass `--crop` or `--fov`, so a darktable user with another camera now gets exit 3.
 
 For a release with binaries:
-- Minimum macOS: build the release on macOS 15 (see above) and test the apps there. For anything older, or for a merge upstream, build all dependencies from source in upstream's `mac/ExternalPrograms` style.
+- The first signed release needs macOS 26 or newer. A release for macOS 15 would need a build on macOS 15 (see above) and testing there; anything older would need all dependencies built from source in upstream's `mac/ExternalPrograms` style.
 - Sign every binary and dylib with Developer ID and the hardened runtime; notarize and staple a DMG.
 - Rework the `@rpath` patch before offering it upstream: replace its folder search with per-image resolution.
 - List each release's sources in `SOURCES.md` and attach `BUILD-INFO.txt`.
