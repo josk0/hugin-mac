@@ -5,8 +5,8 @@
      wxIconBundle myIcons(exePath.GetPath(wxPATH_GET_VOLUME | wxPATH_GET_SEPARATOR) + "share\\hugin\\xrc\\data\\hugin.ico", wxBITMAP_TYPE_ICO);
      SetIcons(myIcons);
 -#else
-+#elif !defined __WXMAC__
-+    // macOS takes the icon from the app bundle; the bundle has no xrc/data/hugin.png
++#elif !(defined __WXMAC__ && defined MAC_SELF_CONTAINED_BUNDLE)
++    // the Mac bundle has no xrc/data/hugin.png; macOS takes the icon from the bundle
      wxString xrcPrefix;
 -#if defined __WXMAC__ && defined MAC_SELF_CONTAINED_BUNDLE
 -    {

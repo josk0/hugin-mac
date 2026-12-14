@@ -1,19 +1,11 @@
 --- src/hugin1/calibrate_lens/CMakeLists.txt
 +++ src/hugin1/calibrate_lens/CMakeLists.txt
-@@ -7,7 +7,7 @@
- ELSEIF(APPLE)
- 
-   set( PROGNAME calibrate_lens_gui )
--  #set( MACOSX_BUNDLE_ICON_FILE ../hugin/Hugin.icns )
-+  set( MACOSX_BUNDLE_ICON_FILE Hugin.icns )
- 
-   set( INFO_PLIST ${CMAKE_MODULE_PATH}/HuginBundleInfo.plist.in)
- 
-@@ -66,8 +66,13 @@
+@@ -66,8 +66,14 @@
      ENDFOREACH(_file)
      
  
 +    # Icons
++    set( MACOSX_BUNDLE_ICON_FILE Hugin.icns )
 +    set( ICON_FILES "../hugin/${MACOSX_BUNDLE_ICON_FILE}" )
 +    SET_SOURCE_FILES_PROPERTIES( ${ICON_FILES} PROPERTIES
 +         MACOSX_PACKAGE_LOCATION "Resources" )
@@ -40,7 +32,7 @@
    else (MAC_SELF_CONTAINED_BUNDLE)
  
 -    set( ICON_FILES ${MACOSX_BUNDLE_ICON_FILE} ${MACOSX_BUNDLE_TYPE_ICON_FILE} )
-+    set( ICON_FILES "../hugin/${MACOSX_BUNDLE_ICON_FILE}" )
++    set( ICON_FILES "../hugin/${MACOSX_BUNDLE_ICON_FILE}" ${MACOSX_BUNDLE_TYPE_ICON_FILE} )
      ADD_EXECUTABLE( ${PROGNAME} MACOSX_BUNDLE ${PTBATCHERGUI_SOURCE} ${PTBATCHERGUI_HEADER} ${ICON_FILES} ${OTHER})
  
    ENDIF(MAC_SELF_CONTAINED_BUNDLE)
@@ -60,25 +52,18 @@
    ELSE (MAC_SELF_CONTAINED_BUNDLE)
  
 -    set( ICON_FILES ${MACOSX_BUNDLE_ICON_FILE} ${MACOSX_BUNDLE_TYPE_ICON_FILE} )
-+    set( ICON_FILES "../hugin/${MACOSX_BUNDLE_ICON_FILE}" )
++    set( ICON_FILES "../hugin/${MACOSX_BUNDLE_ICON_FILE}" ${MACOSX_BUNDLE_TYPE_ICON_FILE} )
      ADD_EXECUTABLE( ${PROGNAME} MACOSX_BUNDLE hugin_stitch_project.cpp 
                      ${ICON_FILES})
  
 --- src/hugin1/toolbox/CMakeLists.txt
 +++ src/hugin1/toolbox/CMakeLists.txt
-@@ -7,6 +7,7 @@
- ELSEIF(APPLE)
- 
-   set( PROGNAME hugin_toolbox )
-+  set( MACOSX_BUNDLE_ICON_FILE Hugin.icns )
- 
-   set( INFO_PLIST ${CMAKE_MODULE_PATH}/HuginBundleInfo.plist.in)
- 
-@@ -63,8 +64,13 @@
+@@ -63,8 +63,14 @@
                MACOSX_PACKAGE_LOCATION "Resources/${_file_dir}")
      ENDFOREACH(_file)
  
 +    # Icons
++    set( MACOSX_BUNDLE_ICON_FILE Hugin.icns )
 +    set( ICON_FILES "../hugin/${MACOSX_BUNDLE_ICON_FILE}" )
 +    SET_SOURCE_FILES_PROPERTIES( ${ICON_FILES} PROPERTIES
 +         MACOSX_PACKAGE_LOCATION "Resources" )
