@@ -149,7 +149,7 @@ for app in $DIST/Hugin/*.app; do codesign --verify --deep --strict "$app"; done
 # Build manifest: what this bundle was built from.
 {
   print "Hugin $HUGIN; libpano13 $PANO; vigra $VIGRA; enblend-enfuse $ENBLEND; ExifTool $EXIFTOOL"
-  # release.sh refuses a bundle whose commit is not HEAD or is marked dirty.
+  # release.sh refuses a dirty build, or one whose build inputs differ from HEAD.
   dirty=$(git -C $ROOT status --porcelain --untracked-files=no)
   print "Build commit: $(git -C $ROOT rev-parse HEAD)${dirty:+ (dirty)}"
   print "Built $(date -u +%Y-%m-%dT%H:%MZ) on macOS $(sw_vers -productVersion), $(xcodebuild -version | head -1), deployment target $TARGET"
