@@ -7,7 +7,7 @@ Exports the selected images as 16-bit TIFF, stitches them with stitch-pano
 (control points, optimisation and blending with the self-contained Hugin
 bundle), and imports the panorama next to the first source image.
 
-Install: see ../README.md ("darktable"). Needs no lua-scripts library.
+Install: see ../README.md ("Panoramas from darktable"); use: README.md here. Needs no lua-scripts library.
 Settings: darktable preferences > Lua options > "stitch-pano script"; needed
 only when Hugin is in neither ~/Applications/Hugin nor /Applications/Hugin.
 ]]

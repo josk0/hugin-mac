@@ -1,6 +1,6 @@
 # Working on hugin-mac
 
-`README.md` is for users: what the project is, how to get and install a build, the darktable export and known problems. Keep it short and free of build detail and history. `docs/building.md` describes the build and holds the open work, `docs/patches.md` lists the changes to Hugin's source, and `docs/stitch-pano.md` explains the panorama script, and `docs/known-problems.md` lists what users may run into. `CONTRIBUTING.md` is for outside contributors. Read them first. This file holds the rules for changing the repo.
+`README.md` is for users: what the project is, how to get and install a build, setting up the darktable export and known problems. Keep it short and free of build detail and history. `docs/building.md` describes the build and holds the open work, `docs/patches.md` lists the changes to Hugin's source, `docs/stitch-pano.md` explains the panorama script, `darktable/README.md` tells users how to use the darktable export, and `docs/known-problems.md` lists what users may run into. `CONTRIBUTING.md` is for outside contributors. Read them first. This file holds the rules for changing the repo.
 
 ## Build and test
 

@@ -4,7 +4,7 @@
 
     /Applications/Hugin/stitch-pano -o <new file>.tif <2 or more overlapping images>
 
-`stitch-pano -h` lists the options and exit codes. Setting up the darktable export is described in the [README](../README.md#panoramas-from-darktable).
+`stitch-pano -h` lists the options and exit codes. Setting up the darktable export is described in the [README](../README.md#panoramas-from-darktable), using it in [darktable/README.md](../darktable/README.md).
 
 ## What it does
 
