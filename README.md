@@ -2,7 +2,7 @@
 
 [Hugin](https://hugin.sourceforge.io/) is an open-source panorama photo stitcher.
 
-This repository builds Hugin 2026.0.0 natively for Apple Silicon Macs. The repository includes a script that seamlessly integrates Hugin into [darktable](https://www.darktable.org/).
+This repository builds Hugin 2026.0.0 natively for Apple Silicon Macs. The repository includes a script that integrates Hugin into [darktable](https://www.darktable.org/).
 
 This is a community build, not a release of the Hugin project.
 
@@ -12,7 +12,7 @@ Builds are on the [releases page](https://github.com/josk0/hugin-mac/releases). 
 
 The builds so far are test builds that are unsigned. macOS will refuse to open them until you remove the quarantine flag in Terminal: `xattr -cr /Applications/Hugin`. A signed and notarized build is in preparation.
 
-Each release also offers the same build as a `.tar.xz`, a SHA-256 checksum for each file, and `BUILD-INFO.txt`, which lists the versions of everything inside. [SOURCES.md](SOURCES.md) says where to get the source code of each component.
+Each release offers the same build as a `.tar.xz`, a SHA-256 checksum for each file, and `BUILD-INFO.txt`, which lists the versions of everything inside. [SOURCES.md](SOURCES.md) says where to get the source code of each component.
 
 ## Using Hugin
 
@@ -20,7 +20,7 @@ The manual and the tutorials are on the [Hugin website](https://hugin.sourceforg
 
 ## Panoramas from darktable
 
-You can set up Hugin as an export target in darktable. Select overlapping frames in darktable, export, select "stitch panorama" as the target, and get the finished panorama back in your library, next to the first frame.
+You can set up Hugin as an export target in darktable. Select overlapping frames in darktable, export, select "stitch panorama (Hugin)" as the target, and get the finished panorama back in your library, next to the first frame.
 
 To set this up:
 
