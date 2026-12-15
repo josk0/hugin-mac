@@ -1,12 +1,12 @@
 # Working on hugin-mac
 
-`README.md` is for users: what the project is, how to get and install a build, the darktable export and known problems. Keep it short and free of build detail and history. `docs/building.md` describes the build and holds the open work, `docs/patches.md` lists the changes to Hugin's source, and `docs/stitch-pano.md` explains the panorama script. Read them first. This file holds the rules for changing the repo.
+`README.md` is for users: what the project is, how to get and install a build, the darktable export and known problems. Keep it short and free of build detail and history. `docs/building.md` describes the build and holds the open work, `docs/patches.md` lists the changes to Hugin's source, and `docs/stitch-pano.md` explains the panorama script, and `docs/known-problems.md` lists what users may run into. `CONTRIBUTING.md` is for outside contributors. Read them first. This file holds the rules for changing the repo.
 
 ## Build and test
 
 - `./build.sh` builds everything into `dist/Hugin` (it runs `brew install` first). `SKIP_DEPS=1 ./build.sh` rebuilds only Hugin.
 - `python3 -I check-bundle.py dist/Hugin` must report 0 errors. Run it on every installed copy too.
-- `lua darktable/test/mock_test.lua <hugin_stitch.lua> <stitch-pano> <src dir> <tmp dir> <img>...` runs the darktable export callbacks against a mock darktable (`brew install lua`).
+- `lua darktable/test/mock_test.lua <hugin_stitch.lua> <stitch-pano> <src dir> <tmp dir> <img>...` runs the darktable export callbacks against a mock darktable (`brew install lua`); its header lists the variables for the other cases.
 - `test/stitch-test.sh [bundle dir]` stitches three generated frames with the bundle's own tools; it needs no photos and takes a few seconds.
 - A real check of `stitch-pano`: `dist/Hugin/stitch-pano -o <new file>.tif <2 or more overlapping images>`.
 - `.github/workflows/build.yml` runs the build, the bundle check and the stitch test on a GitHub Apple Silicon runner: on pushes and pull requests that touch the build, and every Monday. It uploads logs only, never the bundle.

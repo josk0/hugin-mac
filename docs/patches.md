@@ -21,4 +21,4 @@ Drop each patch once a Hugin release contains the fix.
 ## Not patched
 
 - GPU remapping fails on greyscale input ([bug 2191159](https://bugs.launchpad.net/hugin/+bug/2191159)).
-- `hugin_executor` from the command line finds `exiftool` only on `PATH` and looks for its metadata arg file in the wrong folder (README, "Known problems").
+- `hugin_executor` from the command line finds `exiftool` only on `PATH` and looks for its metadata arg file in the wrong folder ([known-problems.md](known-problems.md)).

@@ -45,4 +45,4 @@ Then check the copy:
 - A release for macOS 15 would need a build on macOS 15 (see above) and testing there.
 - Rework the `@rpath` patch before offering it upstream: replace its folder search with per-image resolution.
 - Stitch a real 5D II set (raw → darktable → panorama) and check the fitted field of view; the camera table's 5D II entry is untested.
-- Read crop factors from a user config file as well as the built-in camera table. darktable cannot pass `--crop` or `--fov`, so a darktable user with another camera now gets exit 3.
+- Test the darktable export with cameras other than the X100F: the crop-factor lookup in darktable's lens database has run only against a mock darktable.

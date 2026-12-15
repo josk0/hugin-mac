@@ -39,7 +39,7 @@ To stitch, select the frames, choose the target "stitch panorama (Hugin)" in the
 
 What to know before you use it:
 
-- **Cameras.** The script needs the camera's crop factor to work out the field of view. It knows the Fujifilm X100F and the Canon EOS 5D Mark II (the 5D II entry has not been tested with a real panorama). With any other camera the export stops with the message "unknown camera". From Terminal you can stitch such frames with `stitch-pano --crop <factor>`.
+- **Cameras.** The script needs the camera's crop factor to work out the field of view. It takes the crop factor from the lens database that comes with darktable, which lists about a thousand cameras. Only the Fujifilm X100F has been tested with real panoramas; reports about other cameras are welcome. For a camera that the database lacks, the export stops with the message "unknown camera"; from Terminal you can stitch such frames with `stitch-pano --crop <factor>`.
 - **Frames.** All frames must come from the same camera at the same focal length and have the same pixel size. Export them uncropped: the script assumes that a frame shows the whole sensor.
 - **Auto-applied presets.** The panorama keeps the camera make and model of the first frame. A preset that darktable applies automatically for that camera (lens correction, denoise, local contrast) is therefore applied to the panorama too, a second time. Limit such presets to raw files (format "raw" only in the preset editor).
 - **Failures.** A failed run names its log file in darktable's message. The exported TIFFs are deleted; export again to retry.
@@ -48,9 +48,7 @@ Tested with darktable 5.6.2. How the script works, its command-line options and 
 
 ## Known problems
 
-- **The first stitch seems to hang.** When the images are in `~/Documents` or another protected folder, macOS asks whether PTBatcherGUI may access the folder. Stitching waits at 0% CPU until you answer the prompt.
-- **GPU remapping fails on greyscale images** with "Unsupported framebuffer format" (Hugin [bug 2191159](https://bugs.launchpad.net/hugin/+bug/2191159)). Leave "Use GPU for remapping" in the preferences off for those, and do not use `nona -g`. With 8-bit and 16-bit RGB images the GPU gives the same result as the CPU, tested up to 12000 x 8000 on an M4 Pro.
-- **`hugin_executor` on the command line** writes no EXIF data to the output, and it finds `exiftool` only on `PATH` (add `PTBatcherGUI.app/Contents/Resources/ExifTool`). Call it through `tools_mac/`; called directly from `Hugin.app/Contents/MacOS` it cannot find `nona` and hangs. Stitching from the GUI has neither problem, nor has `PTBatcherGUI -b -o project.pto prefix`.
+The first stitch can seem to hang while macOS waits for you to allow access to your files, and GPU remapping fails on greyscale images. These and the other known problems, with what to do about each, are in [docs/known-problems.md](docs/known-problems.md).
 
 ## Questions and bug reports
 
@@ -61,7 +59,7 @@ Reports from testers are welcome in either place: what works, what fails, and on
 
 ## Building it yourself
 
-`./build.sh` builds everything into `dist/Hugin`. It installs its dependencies with Homebrew first, so run it only where that is fine. [docs/building.md](docs/building.md) describes the build, the tests and the open work; [docs/patches.md](docs/patches.md) lists the changes the build makes to Hugin's source and which of them the Hugin project has adopted.
+`./build.sh` builds everything into `dist/Hugin`. It installs its dependencies with Homebrew first, so run it only where that is fine. [CONTRIBUTING.md](CONTRIBUTING.md) says how to help. [docs/building.md](docs/building.md) describes the build, the tests and the open work; [docs/patches.md](docs/patches.md) lists the changes the build makes to Hugin's source and which of them the Hugin project has adopted.
 
 ## Licence
 
