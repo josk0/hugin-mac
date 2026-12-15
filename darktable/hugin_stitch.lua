@@ -8,7 +8,8 @@ Exports the selected images as 16-bit TIFF, stitches them with stitch-pano
 bundle), and imports the panorama next to the first source image.
 
 Install: see ../README.md ("darktable"). Needs no lua-scripts library.
-Settings: darktable preferences > Lua options > "stitch-pano script".
+Settings: darktable preferences > Lua options > "stitch-pano script"; needed
+only when Hugin is in neither ~/Applications/Hugin nor /Applications/Hugin.
 ]]
 
 local dt = require "darktable"
@@ -16,10 +17,17 @@ local dt = require "darktable"
 local NS = "hugin_stitch"
 local HOME = os.getenv("HOME") or ""
 
+-- where the Hugin folder usually sits: a local build, then a copy from the DMG
+local SCRIPTS = {
+  HOME .. "/Applications/Hugin/stitch-pano",
+  "/Applications/Hugin/stitch-pano",
+}
+
 dt.preferences.register(NS, "script", "file",
   "hugin stitch: stitch-pano script",
-  "path to stitch-pano, from the hugin-mac build",
-  HOME .. "/Applications/Hugin/stitch-pano")
+  "path to stitch-pano in the Hugin folder; when that file is missing, "
+    .. "~/Applications/Hugin and /Applications/Hugin are searched",
+  SCRIPTS[1])
 
 -- shell-quote one argument
 local function q(s)
@@ -105,6 +113,11 @@ local function finalize(storage, image_table, extra)
   end)
 
   local script = dt.preferences.read(NS, "script", "file")
+  if script == "" or not exists(script) then
+    for _, s in ipairs(SCRIPTS) do
+      if exists(s) then script = s break end
+    end
+  end
   if script == "" or not exists(script) then
     dt.print("stitch panorama: stitch-pano not found; set it in preferences > Lua options")
     cleanup()

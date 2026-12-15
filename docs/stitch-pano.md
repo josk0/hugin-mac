@@ -37,7 +37,7 @@ The 5D II entry is checked against real EXIF (Model string, focal length), but n
 - The panorama's name `<first>-<last>_pano.tif` uses the first and last image in selection order. The export target picks a free name, also free of a leftover `.xmp`.
 - Review mode waits as long as Hugin stays open. If darktable quits meanwhile, the stitch still finishes later, but nothing is imported.
 - A failed run keeps its log under darktable's tmp folder and names it in the message. The exported TIFFs are deleted.
-- The path to `stitch-pano` is a setting: darktable preferences > Lua options > "hugin stitch: stitch-pano script".
+- The path to `stitch-pano` is a setting: darktable preferences > Lua options > "hugin stitch: stitch-pano script". When the file named there is missing, the export target looks in `~/Applications/Hugin` and `/Applications/Hugin`.
 
 ## Mean error
 

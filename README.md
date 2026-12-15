@@ -32,7 +32,8 @@ Set it up once:
 2. Get the `darktable` folder of this repository: clone the repository, or use Code > Download ZIP on GitHub.
 3. Run `zsh darktable/install.sh` in Terminal. It copies `hugin_stitch.lua` into darktable's Lua folder and loads it from `luarc`.
 4. Restart darktable.
-5. The export target expects Hugin in `~/Applications/Hugin`. If your copy is in `/Applications/Hugin`, open darktable's preferences > Lua options and set "hugin stitch: stitch-pano script" to `/Applications/Hugin/stitch-pano`.
+
+The export target finds Hugin in `/Applications/Hugin` and in `~/Applications/Hugin`. If your copy is elsewhere, open darktable's preferences > Lua options and set "hugin stitch: stitch-pano script" to the `stitch-pano` file in your Hugin folder.
 
 To stitch, select the frames, choose the target "stitch panorama (Hugin)" in the export module, set the format to TIFF at 16 bit, and export. darktable's export job waits for the stitch and then imports the panorama as `<first>-<last>_pano.tif`. With the option "review in Hugin before stitching", the prepared project opens in Hugin first: save and quit Hugin to stitch it, or quit without saving to cancel.
 
