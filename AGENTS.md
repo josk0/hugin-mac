@@ -25,5 +25,6 @@
 ## Releases
 
 - Assets: a DMG, the same build as a `.tar.xz`, a `.sha256` for each, and `BUILD-INFO.txt`. No source archives.
-- The DMG holds only the `Hugin` folder and a link to `/Applications`. No source code, licence files or link lists in it. Build it from the release tarball, so both hold the same build: `hdiutil create -volname "<name>" -srcfolder <folder with Hugin and the link> -format UDZO <file>.dmg`. Before uploading, mount it, copy `Hugin` out and run `check-bundle.py` and `test/stitch-test.sh` on the copy.
+- `release.sh LABEL` makes the assets from `dist/Hugin` into `release/<name>/` (gitignored): it signs with Developer ID and the hardened runtime, notarizes and staples the apps, builds the `.tar.xz`, builds the DMG from it, notarizes and staples the DMG, and tests a copy taken from a quarantined copy of the DMG. It needs `HUGIN_SIGN_ID` and `HUGIN_NOTARY_PROFILE` (values in the local notes), a clean tree, and a bundle whose build inputs match HEAD. `--no-notarize` makes a test set named `-UNNOTARIZED`, which is not for distribution.
+- The DMG holds only the `Hugin` folder and a link to `/Applications`. No source code, licence files or link lists in it.
 - Sources: add a section for the release to `SOURCES.md` (build commit, each component with version, licence and upstream source link; check every link). The release notes link `SOURCES.md` once and carry no licence text.

@@ -34,7 +34,7 @@ Copy `dist/Hugin` to `~/Applications/Hugin`, on this Mac or another one: `rsync 
 
 For a release with binaries:
 - The first signed release needs macOS 26 or newer. A release for macOS 15 would need a build on macOS 15 (see above) and testing there; anything older would need all dependencies built from source in upstream's `mac/ExternalPrograms` style.
-- Sign every binary and dylib with Developer ID and the hardened runtime; notarize and staple a DMG.
+- Run the first notarized release with `release.sh`. Its apps have not yet been tested by hand under the hardened runtime that notarization requires.
 - Rework the `@rpath` patch before offering it upstream: replace its folder search with per-image resolution.
 - List each release's sources in `SOURCES.md` and attach `BUILD-INFO.txt`.
 
