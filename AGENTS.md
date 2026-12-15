@@ -1,6 +1,6 @@
 # Working on hugin-mac
 
-`README.md` is the user documentation: what the build does, how to install and use it, known problems and open work. Read it first. This file holds the rules for changing the repo.
+`README.md` is for users: what the project is, how to get and install a build, the darktable export and known problems. Keep it short and free of build detail and history. `docs/building.md` describes the build and holds the open work, `docs/patches.md` lists the changes to Hugin's source, and `docs/stitch-pano.md` explains the panorama script. Read them first. This file holds the rules for changing the repo.
 
 ## Build and test
 
