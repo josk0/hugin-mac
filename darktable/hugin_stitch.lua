@@ -62,6 +62,57 @@ local function last_message(log)
   return msg
 end
 
+-- Crop factor of a camera from the lensfun database that darktable ships, for
+-- cameras stitch-pano's own table lacks. model is the EXIF Model; maker (may be
+-- nil) only decides between entries of the same model. Returns nil when the
+-- camera is not listed or its entries disagree.
+local function lensfun_dirs()
+  local dirs = {}
+  local env = os.getenv("HUGIN_STITCH_LENSFUN_DIR")   -- for tests
+  if env and env ~= "" then return { env } end
+  dirs[#dirs + 1] = HOME .. "/.local/share/lensfun/updates"   -- lensfun-update-data
+  -- darktable puts <its share folder>/darktable/lua on package.path
+  for entry in package.path:gmatch("[^;]+") do
+    local share = entry:match("^(.*/share)/darktable/lua/")
+    if share then dirs[#dirs + 1] = share .. "/lensfun" end
+  end
+  for _, d in ipairs { "/Applications/darktable.app/Contents/Resources/share/lensfun",
+      HOME .. "/Applications/darktable.app/Contents/Resources/share/lensfun",
+      "/opt/homebrew/share/lensfun", "/usr/local/share/lensfun" } do
+    dirs[#dirs + 1] = d
+  end
+  return dirs
+end
+
+local function lensfun_crop(model, maker)
+  local function norm(s) return (s:gsub("&amp;", "&"):gsub("^%s+", ""):gsub("%s+$", "")):lower() end
+  model, maker = norm(model), maker and maker ~= "" and norm(maker) or nil
+  for _, dir in ipairs(lensfun_dirs()) do
+    local p = io.popen("cat " .. q(dir) .. "/version_*/*.xml " .. q(dir) .. "/*.xml 2>/dev/null")
+    local xml = p and p:read("a") or ""
+    if p then p:close() end
+    local all, same_maker = {}, {}
+    for cam in xml:gmatch("<camera>(.-)</camera>") do
+      local crop = tonumber(cam:match("<cropfactor>%s*([%d.]+)%s*</cropfactor>"))
+      local hit = false
+      for m in cam:gmatch("<model>([^<]*)</model>") do hit = hit or norm(m) == model end
+      if hit and crop and crop > 0 then
+        all[#all + 1] = crop
+        for m in cam:gmatch("<maker[^>]*>([^<]*)</maker>") do
+          if maker and norm(m) == maker then same_maker[#same_maker + 1] = crop break end
+        end
+      end
+    end
+    local found = #same_maker > 0 and same_maker or all
+    if #found > 0 then
+      local lo, hi = math.min(table.unpack(found)), math.max(table.unpack(found))
+      if hi / lo > 1.02 then return nil end   -- entries disagree: do not guess
+      return found[1]
+    end
+  end
+  return nil
+end
+
 local review = dt.new_widget("check_button") {
   label = "review in Hugin before stitching",
   tooltip = "opens the prepared project in Hugin; save it (cmd-S) and quit Hugin to stitch",
@@ -141,14 +192,34 @@ local function finalize(storage, image_table, extra)
     os.time(), math.random(1000000))
   local args = {}
   for _, f in ipairs(files) do args[#args + 1] = q(f.path) end
-  local cmd = q(script) .. (review.value and " --review" or "") .. " -o " .. q(out)
-    .. " " .. table.concat(args, " ") .. " > " .. q(log) .. " 2>&1"
+  local function run(crop)
+    local cmd = q(script) .. (review.value and " --review" or "")
+      .. (crop and string.format(" --crop %.4f", crop) or "") .. " -o " .. q(out)
+      .. " " .. table.concat(args, " ") .. " > " .. q(log) .. " 2>&1"
+    return pcall(dt.control.execute, cmd)
+  end
 
   dt.print(review.value
     and "stitch panorama: review in Hugin, then save (cmd-S) and quit Hugin"
     or string.format("stitch panorama: stitching %d images...", #files))
   -- system() wait status: 0 success, -1 not run, low 7 bits a signal, else exit code << 8
-  local ok, status = pcall(dt.control.execute, cmd)
+  local ok, status = run()
+  -- A camera that stitch-pano's table lacks (exit 3, before any stitching):
+  -- take its crop factor from darktable's lensfun database and run again.
+  local note = ""
+  if ok and status == 3 << 8 then
+    local model = (last_message(log) or ""):match("^unknown camera '(.*)': pass")
+    if model then
+      local has_maker, maker = pcall(function() return first.exif_maker end)
+      local crop = lensfun_crop(model, has_maker and maker or nil)
+      if crop then
+        dt.print(string.format("stitch panorama: %s, crop factor %.2f from the lens database", model, crop))
+        ok, status = run(crop)
+      else
+        note = "; the camera is not in darktable's lens database either"
+      end
+    end
+  end
   cleanup()
   if not ok or status ~= 0 then
     local why
@@ -156,7 +227,7 @@ local function finalize(storage, image_table, extra)
     elseif status == -1 then why = "could not start the shell"
     elseif status & 127 ~= 0 then why = "stopped by signal " .. (status & 127)
     else why = string.format("exit %d: %s", status >> 8, last_message(log) or "no message") end
-    dt.print(string.format("stitch panorama failed (%s); log: %s", why, log))
+    dt.print(string.format("stitch panorama failed (%s%s); log: %s", why, note, log))
     return
   end
   os.remove(log)

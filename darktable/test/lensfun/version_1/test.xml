@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Test data for mock_test.lua, in the layout of the lensfun database. -->
+<lensdatabase version="1">
+    <camera>
+        <maker>Test Maker Corporation</maker>
+        <maker lang="en">Test Maker</maker>
+        <model>Test Camera A</model>
+        <model lang="en">Camera A</model>
+        <mount>test</mount>
+        <cropfactor>1.523</cropfactor>
+    </camera>
+    <camera>
+        <maker>Test Maker Corporation</maker>
+        <model>Test Camera B</model>
+        <mount>test</mount>
+        <cropfactor>1.5</cropfactor>
+    </camera>
+    <camera>
+        <maker>Other Maker</maker>
+        <model>Test Camera B</model>
+        <mount>test</mount>
+        <cropfactor>2.0</cropfactor>
+    </camera>
+</lensdatabase>

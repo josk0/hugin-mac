@@ -2,6 +2,9 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
 -- Offline test: runs hugin_stitch.lua's export callbacks against a mock
 -- darktable module. Usage: lua mock_test.lua <hugin_stitch.lua> <stitch-pano> <src dir> <tmp dir> <img>...
+-- For a camera outside stitch-pano's table, set HUGIN_STITCH_LENSFUN_DIR=darktable/test/lensfun
+-- (it lists "Test Camera A" once and "Test Camera B" with two crop factors).
+-- MOCK_MAKER=<text> is the images' exif_maker; MOCK_EXPECT=<text> expects a failure whose message holds the text.
 local lua_file, script, srcdir, tmp = arg[1], arg[2], arg[3], arg[4]
 local imgs = { table.unpack(arg, 5) }
 local storage, prefs, printed, imported = nil, { ["hugin_stitch/script"] = script }, {}, {}
@@ -28,7 +31,7 @@ local extra = {}
 assert(#storage.init(nil, { bpp = 8 }, { 1, 2 }, true, extra) == 0 and extra.abort)
 assert(#storage.init(nil, { bpp = 16 }, { 1 }, true, extra) == 0 and extra.abort)
 local images = {}
-for i, f in ipairs(imgs) do images[i] = { path = srcdir, filename = f:gsub("%.tif$", ".RAF") } end
+for i, f in ipairs(imgs) do images[i] = { path = srcdir, filename = f:gsub("%.tif$", ".RAF"), exif_maker = os.getenv("MOCK_MAKER") } end
 assert(#storage.init(nil, { bpp = 16 }, images, true, extra) == #imgs and not extra.abort)
 -- darktable exports into tmp_dir; copy the test TIFFs there as the "exports"
 -- a partial export is refused and its files removed
@@ -57,6 +60,11 @@ if os.getenv("MOCK_SIGNAL") then
   assert(not imported[1] and printed[#printed]:match("stopped by signal 15"))
   for _, dst in pairs(tbl) do assert(io.open(dst) == nil, "export not cleaned up: " .. dst) end
   print("signal case ok"); os.exit(0)
+end
+if os.getenv("MOCK_EXPECT") then  -- a failure whose message holds this text
+  assert(not imported[1] and printed[#printed]:find(os.getenv("MOCK_EXPECT"), 1, true), printed[#printed])
+  for _, dst in pairs(tbl) do assert(io.open(dst) == nil, "export not cleaned up: " .. dst) end
+  print("expected failure ok"); os.exit(0)
 end
 print("imported: " .. (imported[1] or "none"))
 if imported[1] then

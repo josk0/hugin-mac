@@ -33,6 +33,7 @@ The 5D II entry is checked against real EXIF (Model string, focal length), but n
 
 ## From darktable
 
+- For a camera that the script's table lacks, the export target looks up the crop factor in the lensfun database that darktable ships (and in `~/.local/share/lensfun/updates`, if present) and runs the script again with `--crop`. It matches the EXIF model, and the maker when a model is listed more than once; when the entries for a model disagree, it does not guess. Cameras in the script's own table are not looked up. Tested with a mock darktable only; the fit has been checked with real panoramas for the X100F alone.
 - The export target refuses 8-bit TIFF.
 - The panorama's name `<first>-<last>_pano.tif` uses the first and last image in selection order. The export target picks a free name, also free of a leftover `.xmp`.
 - Review mode waits as long as Hugin stays open. If darktable quits meanwhile, the stitch still finishes later, but nothing is imported.
